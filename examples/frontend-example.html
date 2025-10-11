@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolPay Dynamic QR Code Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .generate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .qr-display {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            border: 2px dashed #e1e5e9;
+            border-radius: 15px;
+            display: none;
+        }
+
+        .qr-display.active {
+            display: block;
+        }
+
+        .qr-code {
+            max-width: 250px;
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            transition: opacity 0.3s ease;
+        }
+
+        .qr-code.expired {
+            opacity: 0.5;
+        }
+
+        .qr-status {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .qr-status.active {
+            color: #28a745;
+        }
+
+        .qr-status.expired {
+            color: #dc3545;
+        }
+
+        .time-remaining {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .regenerate-btn {
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .regenerate-btn:hover {
+            background: #218838;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .merchant-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .merchant-info h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .merchant-info p {
+            color: #666;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 SolPay QR</h1>
+            <p>Generate dynamic QR codes for instant payments</p>
+        </div>
+
+        <div class="merchant-info">
+            <h3>Merchant Information</h3>
+            <p><strong>Merchant ID:</strong> <span id="merchant-id">demo-merchant-123</span></p>
+            <p><strong>Wallet Address:</strong> <span id="wallet-address">9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM</span></p>
+        </div>
+
+        <form id="qr-form">
+            <div class="form-group">
+                <label for="amount">Amount</label>
+                <input type="number" id="amount" name="amount" step="0.01" min="0.01" value="1.5" required>
+            </div>
+
+            <div class="form-group">
+                <label for="currency">Currency</label>
+                <select id="currency" name="currency" required>
+                    <option value="SOL">SOL (Solana)</option>
+                    <option value="USDC">USDC</option>
+                    <option value="USDT">USDT</option>
+                    <option value="BONK">BONK</option>
+                    <option value="JUP">JUP</option>
+                </select>
+            </div>
+
+            <button type="submit" class="generate-btn" id="generate-btn">
+                Generate QR Code
+            </button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Generating QR code...</p>
+        </div>
+
+        <div class="error" id="error">
+            <strong>Error:</strong> <span id="error-message"></span>
+        </div>
+
+        <div class="qr-display" id="qr-display">
+            <img id="qr-code" class="qr-code" alt="Payment QR Code">
+            <div class="qr-status" id="qr-status">Status: ACTIVE</div>
+            <div class="time-remaining" id="time-remaining">Expires in: 15s</div>
+            <button class="regenerate-btn" id="regenerate-btn">Generate New QR</button>
+        </div>
+    </div>
+
+    <script>
+        class SolPayQR {
+            constructor() {
+                this.apiBase = 'http://localhost:3001/api/qr';
+                this.currentQRId = null;
+                this.statusInterval = null;
+                this.initializeEventListeners();
+            }
+
+            initializeEventListeners() {
+                const form = document.getElementById('qr-form');
+                const regenerateBtn = document.getElementById('regenerate-btn');
+
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.generateQRCode();
+                });
+
+                regenerateBtn.addEventListener('click', () => {
+                    this.generateQRCode();
+                });
+            }
+
+            async generateQRCode() {
+                const amount = parseFloat(document.getElementById('amount').value);
+                const currency = document.getElementById('currency').value;
+                const merchantId = document.getElementById('merchant-id').textContent;
+                const recipientAddress = document.getElementById('wallet-address').textContent;
+
+                // Clear previous QR
+                this.clearQR();
+
+                // Show loading
+                this.showLoading(true);
+                this.showError(false);
+
+                try {
+                    const response = await fetch(`${this.apiBase}/generate`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            merchantId,
+                            amount,
+                            currency,
+                            recipientAddress,
+                            paymentLink: `https://solpay.app/pay/${Date.now()}`
+                        })
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        this.displayQR(result.data);
+                        this.startStatusPolling(result.data.qrId);
+                    } else {
+                        this.showError(true, result.error || 'Failed to generate QR code');
+                    }
+                } catch (error) {
+                    console.error('Error generating QR:', error);
+                    this.showError(true, 'Network error. Make sure the server is running on port 3001.');
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            displayQR(qrData) {
+                const qrDisplay = document.getElementById('qr-display');
+                const qrCodeImg = document.getElementById('qr-code');
+                const qrStatus = document.getElementById('qr-status');
+                const timeRemaining = document.getElementById('time-remaining');
+
+                qrCodeImg.src = qrData.qrCodeDataURL;
+                qrStatus.textContent = `Status: ${qrData.status}`;
+                qrStatus.className = `qr-status ${qrData.status.toLowerCase()}`;
+                timeRemaining.textContent = `Expires in: ${Math.ceil(qrData.timeRemaining / 1000)}s`;
+
+                qrDisplay.classList.add('active');
+                qrCodeImg.classList.remove('expired');
+            }
+
+            startStatusPolling(qrId) {
+                this.currentQRId = qrId;
+
+                // Clear any existing interval
+                if (this.statusInterval) {
+                    clearInterval(this.statusInterval);
+                }
+
+                this.statusInterval = setInterval(async () => {
+                    try {
+                        const response = await fetch(`${this.apiBase}/status/${qrId}`);
+                        const result = await response.json();
+
+                        if (result.success) {
+                            const timeRemaining = Math.ceil(result.data.timeRemaining / 1000);
+                            document.getElementById('time-remaining').textContent = `Expires in: ${timeRemaining}s`;
+                        } else {
+                            // QR expired
+                            this.handleQRExpired();
+                        }
+                    } catch (error) {
+                        console.error('Error polling QR status:', error);
+                    }
+                }, 1000);
+            }
+
+            handleQRExpired() {
+                const qrCodeImg = document.getElementById('qr-code');
+                const qrStatus = document.getElementById('qr-status');
+                const timeRemaining = document.getElementById('time-remaining');
+
+                qrCodeImg.classList.add('expired');
+                qrStatus.textContent = 'Status: EXPIRED';
+                qrStatus.className = 'qr-status expired';
+                timeRemaining.textContent = 'QR Code has expired';
+
+                // Clear polling interval
+                if (this.statusInterval) {
+                    clearInterval(this.statusInterval);
+                    this.statusInterval = null;
+                }
+            }
+
+            clearQR() {
+                const qrDisplay = document.getElementById('qr-display');
+                qrDisplay.classList.remove('active');
+
+                if (this.statusInterval) {
+                    clearInterval(this.statusInterval);
+                    this.statusInterval = null;
+                }
+
+                this.currentQRId = null;
+            }
+
+            showLoading(show) {
+                const loading = document.getElementById('loading');
+                const generateBtn = document.getElementById('generate-btn');
+
+                if (show) {
+                    loading.classList.add('show');
+                    generateBtn.disabled = true;
+                    generateBtn.textContent = 'Generating...';
+                } else {
+                    loading.classList.remove('show');
+                    generateBtn.disabled = false;
+                    generateBtn.textContent = 'Generate QR Code';
+                }
+            }
+
+            showError(show, message = '') {
+                const error = document.getElementById('error');
+                const errorMessage = document.getElementById('error-message');
+
+                if (show) {
+                    errorMessage.textContent = message;
+                    error.classList.add('show');
+                } else {
+                    error.classList.remove('show');
+                }
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            new SolPayQR();
+        });
+    </script>
+</body>
+</html>
