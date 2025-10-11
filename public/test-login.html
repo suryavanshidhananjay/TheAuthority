@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Test - ZyncPay</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    <link rel="stylesheet" href="login.css">
+    <style>
+        /* Simple test styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            width: 100%;
+        }
+        
+        .test-input {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 16px;
+            box-sizing: border-box;
+        }
+        
+        .test-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .test-button {
+            width: 100%;
+            padding: 16px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        .test-button:hover {
+            background: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>Login Test</h1>
+        <p>Testing if input fields work:</p>
+        
+        <input type="email" class="test-input" placeholder="Enter your email" id="test-email">
+        <input type="password" class="test-input" placeholder="Enter your password" id="test-password">
+        <button class="test-button" onclick="testInputs()">Test Inputs</button>
+        
+        <div id="test-result" style="margin-top: 20px; padding: 10px; background: #f3f4f6; border-radius: 8px;"></div>
+    </div>
+
+    <script>
+        function testInputs() {
+            const email = document.getElementById('test-email').value;
+            const password = document.getElementById('test-password').value;
+            
+            document.getElementById('test-result').innerHTML = `
+                <strong>Test Results:</strong><br>
+                Email: ${email || 'Empty'}<br>
+                Password: ${password ? '***' + password.slice(-2) : 'Empty'}
+            `;
+        }
+        
+        // Test if inputs are focusable
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('input');
+            console.log('Found inputs:', inputs.length);
+            
+            inputs.forEach((input, index) => {
+                console.log(`Input ${index}:`, input.type, input.placeholder);
+                input.addEventListener('focus', () => {
+                    console.log(`Input ${index} focused`);
+                });
+            });
+        });
+    </script>
+</body>
+</html>

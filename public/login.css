@@ -146,10 +146,11 @@ body {
     font-size: 14px;
 }
 
-.input-group {
+.login-card .input-group {
     position: relative;
     display: flex;
     align-items: center;
+    gap: 0;
 }
 
 .input-group i {
@@ -160,7 +161,7 @@ body {
     z-index: 2;
 }
 
-.input-group input {
+.login-card .input-group input {
     width: 100%;
     padding: 16px 16px 16px 48px;
     border: 2px solid var(--gray-200);
@@ -168,16 +169,29 @@ body {
     font-size: 16px;
     transition: var(--transition);
     background: var(--white);
+    flex: none;
 }
 
-.input-group input:focus {
+.login-card .input-group input:focus {
     outline: none;
     border-color: var(--accent-color);
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
-.input-group input::placeholder {
+.login-card .input-group input::placeholder {
     color: var(--gray-400);
+}
+
+/* Force input visibility and functionality */
+.login-card input[type="email"],
+.login-card input[type="password"],
+.login-card input[type="text"] {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    position: relative !important;
+    z-index: 10 !important;
 }
 
 .password-toggle {
