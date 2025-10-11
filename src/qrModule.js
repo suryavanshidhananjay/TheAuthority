@@ -9,7 +9,7 @@ class DynamicQRManager {
     constructor() {
         this.activeQRCodes = new Map(); // Store active QR codes
         this.expirationTimers = new Map(); // Store expiration timers
-        this.QR_LIFETIME = 15000; // 15 seconds in milliseconds
+        this.QR_LIFETIME = 30000; // 30 seconds in milliseconds
     }
 
     /**
@@ -212,6 +212,15 @@ class DynamicQRManager {
                 expiredAt: Date.now()
             }
         };
+    }
+
+    /**
+     * Get QR code data by ID (for verification)
+     * @param {string} qrId - QR code identifier
+     * @returns {Object|null} QR code data or null if not found
+     */
+    getQRCode(qrId) {
+        return this.activeQRCodes.get(qrId) || null;
     }
 
     /**

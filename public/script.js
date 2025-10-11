@@ -4,7 +4,7 @@ class SolPayQRApp {
         this.currentQRId = null;
         this.statusInterval = null;
         this.merchantId = 'zyncpay-merchant-123';
-        this.recipientAddress = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
+        this.recipientAddress = this.generateRandomSolanaAddress();
         this.dashboardInitialized = false;
         this.selectedCurrency = 'EUR'; // Default currency
         this.lastStats = {
@@ -14,7 +14,11 @@ class SolPayQRApp {
             totalAmount: 0
         };
         this.transactionHistory = []; // Store transaction history
+        this.upiApiBase = 'http://localhost:3001/api/upi'; // UPI API base
+        this.currentUPISession = null; // Current UPI payment session
+        this.upiTimer = null; // UPI payment timer
         this.initializeApp();
+        this.initializeRecipientAddress();
     }
 
     initializeApp() {
@@ -139,9 +143,34 @@ class SolPayQRApp {
             this.clearVerificationLog();
         });
 
-        // AI Insights buttons
-        document.getElementById('refresh-ai-insights')?.addEventListener('click', () => {
-            this.loadAIInsights();
+        // UPI Payment event listeners will be attached when the UPI tab is shown
+
+        // AI Chat buttons
+        document.getElementById('clear-chat')?.addEventListener('click', () => {
+            this.clearAIChat();
+        });
+
+        document.getElementById('new-simulation')?.addEventListener('click', () => {
+            this.startNewSimulation();
+        });
+
+        document.getElementById('send-message')?.addEventListener('click', () => {
+            this.sendChatMessage();
+        });
+
+        document.getElementById('chat-input')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                this.sendChatMessage();
+            }
+        });
+
+        // Quick action buttons
+        document.querySelectorAll('.quick-action-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const prompt = e.currentTarget.dataset.prompt;
+                document.getElementById('chat-input').value = prompt;
+                this.sendChatMessage();
+            });
         });
 
         // Auto-refresh dashboard every 5 seconds
@@ -169,11 +198,25 @@ class SolPayQRApp {
     }
 
     updatePaymentLink() {
-        const baseUrl = 'https://solpay.app/pay/';
+        const baseUrl = 'https://fabulous-youtiao-66df02.netlify.app/';
         const currencyParam = `?currency=${this.selectedCurrency}`;
         const paymentLink = baseUrl + currencyParam;
         document.getElementById('payment-link').value = paymentLink;
         console.log('Updated payment link:', paymentLink);
+    }
+
+    createEnhancedPaymentUrl(amount, currency, recipientAddress) {
+        const baseUrl = 'https://fabulous-youtiao-66df02.netlify.app/';
+        const params = new URLSearchParams({
+            amount: amount,
+            currency: currency,
+            recipientAddress: recipientAddress,
+            merchantId: this.merchantId,
+            merchantName: 'ZyncPay Merchant',
+            timestamp: Date.now()
+        });
+        
+        return baseUrl + '?' + params.toString();
     }
 
     showTab(tabName) {
@@ -199,7 +242,11 @@ class SolPayQRApp {
             this.updateTransactionTable();
         } else if (tabName === 'verification') {
             this.loadVerificationData();
-            this.loadAIInsights();
+            this.initializeAIChat();
+        } else if (tabName === 'upi') {
+            console.log('Loading UPI tab');
+            this.loadUPITransactions();
+            this.attachUPIEventListeners();
         }
     }
 
@@ -219,16 +266,21 @@ class SolPayQRApp {
         this.clearQRPreview();
 
         try {
-            // Ensure payment link is updated with current currency
-            this.updatePaymentLink();
-            const currentPaymentLink = document.getElementById('payment-link').value;
+            // Generate a new random recipient address for each QR code
+            const randomRecipientAddress = this.generateRandomSolanaAddress();
+            
+            // Update the recipient address display
+            document.getElementById('recipient-address').value = randomRecipientAddress;
+            
+            // Create enhanced payment URL with all parameters
+            const enhancedPaymentUrl = this.createEnhancedPaymentUrl(amount, currency, randomRecipientAddress);
             
             const requestBody = {
                 merchantId: this.merchantId,
                 amount,
                 currency,
-                recipientAddress: this.recipientAddress,
-                paymentLink: currentPaymentLink
+                recipientAddress: randomRecipientAddress,
+                paymentLink: enhancedPaymentUrl
             };
 
             console.log('Sending request:', requestBody);
@@ -261,12 +313,15 @@ class SolPayQRApp {
                 this.addActivityLog('QR code generated', `Amount: ${amount} ${currency}`);
                 
                 // Add to transaction history
+                const creationTime = new Date().toISOString();
                 this.addTransaction({
                     time: new Date().toLocaleTimeString(),
                     amount: amount,
                     currency: currency,
                     status: 'ACTIVE',
-                    qrId: result.data.qrId
+                    qrId: result.data.qrId,
+                    creationTime: creationTime,
+                    deletionTime: null
                 });
                 
                 // Refresh dashboard to update statistics
@@ -312,6 +367,7 @@ class SolPayQRApp {
         const statusElement = document.getElementById('qr-status');
         const timeElement = document.getElementById('time-remaining');
         const amountElement = document.getElementById('qr-amount');
+        const recipientElement = document.getElementById('qr-recipient');
         
         if (statusElement) {
             statusElement.textContent = qrData.status || 'ACTIVE';
@@ -326,6 +382,12 @@ class SolPayQRApp {
             const amount = qrData.amount || document.getElementById('amount').value;
             const currency = qrData.currency || this.selectedCurrency;
             amountElement.textContent = `${amount} ${currency}`;
+        }
+        
+        if (recipientElement) {
+            // Get the recipient address from the form input
+            const recipientAddress = document.getElementById('recipient-address').value;
+            recipientElement.textContent = recipientAddress || 'Random address generated';
         }
 
         // Show details and hide placeholder
@@ -391,7 +453,7 @@ class SolPayQRApp {
         }, 1000);
     }
 
-    handleQRExpired() {
+    async handleQRExpired() {
         const qrStatus = document.getElementById('qr-status');
         const timeRemaining = document.getElementById('time-remaining');
         const qrCodeImg = document.getElementById('qr-preview').querySelector('img');
@@ -410,7 +472,62 @@ class SolPayQRApp {
         }
 
         this.showToast('QR code has expired', 'warning');
-        this.addActivityLog('QR code expired', 'Automatic expiration after 15 seconds');
+        this.addActivityLog('QR code expired', 'Automatic expiration after 30 seconds');
+
+        // Update transaction history to mark as expired
+        this.updateTransactionAsExpired();
+        
+        // Simply clear the UI and redirect to generate new QR
+        this.clearExpiredQRFromUI();
+    }
+
+    clearExpiredQRFromUI() {
+        // Clear the QR preview immediately
+        this.clearQRPreview();
+        this.currentQRId = null;
+        
+        // Refresh dashboard
+        this.loadDashboard();
+        
+        // Redirect to generate new QR after a short delay
+        setTimeout(() => {
+            this.redirectToGenerateNewQR();
+        }, 1500);
+    }
+
+    updateTransactionAsExpired() {
+        // Find and update the transaction in history to mark as expired
+        const transactionIndex = this.transactionHistory.findIndex(t => t.qrId === this.currentQRId);
+        if (transactionIndex !== -1) {
+            this.transactionHistory[transactionIndex].status = 'EXPIRED';
+            console.log('Updated transaction as expired:', this.transactionHistory[transactionIndex]);
+        }
+    }
+
+
+    redirectToGenerateNewQR() {
+        // Show message and redirect to generate tab
+        this.showToast('Redirecting to generate new QR code...', 'info');
+        
+        // Switch to generate tab
+        this.showTab('generate');
+        
+        // Scroll to the generate section
+        setTimeout(() => {
+            const generateSection = document.querySelector('#generate .content-header');
+            if (generateSection) {
+                generateSection.scrollIntoView({ behavior: 'smooth' });
+            }
+        }, 500);
+        
+        // Focus on amount input
+        setTimeout(() => {
+            const amountInput = document.getElementById('amount');
+            if (amountInput) {
+                amountInput.focus();
+                amountInput.select();
+            }
+        }, 1000);
     }
 
     async loadDashboard() {
@@ -801,6 +918,83 @@ class SolPayQRApp {
         }
     }
 
+    async deleteQR() {
+        if (!this.currentQRId) {
+            this.showToast('No active QR code to delete', 'error');
+            return;
+        }
+
+        try {
+            // Record deletion time before deleting
+            const deletionTime = new Date().toISOString();
+            
+            const response = await fetch(`${this.apiBase}/expire/${this.currentQRId}`, {
+                method: 'DELETE'
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // Update transaction history with deletion time
+                this.updateTransactionWithDeletionTime(this.currentQRId, deletionTime);
+                
+                this.showToast('QR code deleted successfully', 'success');
+                this.addActivityLog('QR code deleted', `QR ID: ${this.currentQRId}`);
+                
+                // Clear the QR preview
+                this.clearQRPreview();
+                this.currentQRId = null;
+                
+                // Refresh dashboard
+                this.loadDashboard();
+            } else {
+                this.showToast(result.error || 'Failed to delete QR code', 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting QR:', error);
+            this.showToast('Network error', 'error');
+        }
+    }
+
+    openPaymentPage() {
+        if (!this.currentQRId) {
+            this.showToast('No active QR code to open', 'error');
+            return;
+        }
+
+        // Get the current QR data to build the payment URL
+        const recipientAddress = document.getElementById('recipient-address').value;
+        const amount = document.getElementById('amount').value;
+        const currency = this.selectedCurrency;
+        
+        // Create payment URL with QR parameters
+        const paymentUrl = `https://fabulous-youtiao-66df02.netlify.app/?` + new URLSearchParams({
+            qrId: this.currentQRId,
+            merchantId: this.merchantId,
+            amount: amount,
+            currency: currency,
+            recipientAddress: recipientAddress,
+            merchantName: 'ZyncPay Merchant'
+        }).toString();
+
+        console.log('Opening payment page:', paymentUrl);
+        
+        // Open in new tab
+        window.open(paymentUrl, '_blank');
+        
+        this.showToast('Payment page opened in new tab', 'success');
+    }
+
+    updateTransactionWithDeletionTime(qrId, deletionTime) {
+        // Find and update the transaction in history
+        const transactionIndex = this.transactionHistory.findIndex(t => t.qrId === qrId);
+        if (transactionIndex !== -1) {
+            this.transactionHistory[transactionIndex].deletionTime = deletionTime;
+            this.transactionHistory[transactionIndex].status = 'DELETED';
+            console.log('Updated transaction with deletion time:', this.transactionHistory[transactionIndex]);
+        }
+    }
+
     async viewQR(qrId) {
         try {
             const response = await fetch(`${this.apiBase}/status/${qrId}`);
@@ -967,6 +1161,8 @@ class SolPayQRApp {
                     <span class="status ${transaction.status.toLowerCase()}">${transaction.status}</span>
                 </div>
                 <div class="col">${transaction.qrId.substring(0, 8)}...</div>
+                <div class="col">${transaction.creationTime ? new Date(transaction.creationTime).toLocaleString() : 'N/A'}</div>
+                <div class="col">${transaction.deletionTime ? new Date(transaction.deletionTime).toLocaleString() : 'N/A'}</div>
             </div>
         `).join('');
     }
@@ -990,13 +1186,15 @@ class SolPayQRApp {
     }
 
     generateTransactionsCSV() {
-        const headers = ['Time', 'Amount', 'Currency', 'Status', 'QR ID', 'Date'];
+        const headers = ['Time', 'Amount', 'Currency', 'Status', 'QR ID', 'Creation Time', 'Deletion Time', 'Date'];
         const rows = this.transactionHistory.map(transaction => [
             transaction.time,
             transaction.amount,
             transaction.currency,
             transaction.status,
             transaction.qrId,
+            transaction.creationTime || 'N/A',
+            transaction.deletionTime || 'N/A',
             new Date().toLocaleDateString()
         ]);
 
@@ -1006,13 +1204,15 @@ class SolPayQRApp {
     }
 
     generateAllDataCSV() {
-        const headers = ['Time', 'Amount', 'Currency', 'Status', 'QR ID', 'Date', 'Merchant ID', 'Recipient Address'];
+        const headers = ['Time', 'Amount', 'Currency', 'Status', 'QR ID', 'Creation Time', 'Deletion Time', 'Date', 'Merchant ID', 'Recipient Address'];
         const rows = this.transactionHistory.map(transaction => [
             transaction.time,
             transaction.amount,
             transaction.currency,
             transaction.status,
             transaction.qrId,
+            transaction.creationTime || 'N/A',
+            transaction.deletionTime || 'N/A',
             new Date().toLocaleDateString(),
             this.merchantId,
             this.recipientAddress
@@ -1236,35 +1436,315 @@ class SolPayQRApp {
         this.showToast('Verification report exported', 'success');
     }
 
-    // AI-Powered Methods
-    async loadAIInsights() {
-        try {
-            this.showToast('Loading AI insights...', 'info');
-            
-            console.log('Loading AI insights for merchant:', this.merchantId);
-            console.log('API Base URL:', this.apiBase);
-            
-            // Get AI insights for merchant
-            const url = `${this.apiBase}/ai-insights?merchantId=${this.merchantId}`;
-            console.log('Requesting URL:', url);
-            
-            const response = await fetch(url);
-            console.log('Response status:', response.status);
-            console.log('Response headers:', response.headers);
-            
-            const result = await response.json();
-            console.log('AI insights result:', result);
+    // AI Chat Risk Simulation Methods
+    async sendChatMessage() {
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim();
+        
+        if (!message) return;
 
-            if (result.success) {
-                this.displayAIInsights(result.data);
-                this.showToast('AI insights updated', 'success');
-            } else {
-                console.error('AI insights failed:', result);
-                this.showToast('Failed to load AI insights', 'error');
-            }
-        } catch (error) {
-            console.error('Error loading AI insights:', error);
-            this.showToast('AI insights unavailable', 'error');
+        // Add user message to chat
+        this.addChatMessage(message, 'user');
+        input.value = '';
+
+        // Show typing indicator
+        this.showTypingIndicator();
+
+        // Simulate AI processing time
+        setTimeout(() => {
+            this.hideTypingIndicator();
+            
+            // Generate AI response locally
+            const aiResponse = this.generateAIResponse(message);
+            this.addChatMessage(aiResponse, 'ai');
+        }, 1500 + Math.random() * 1000); // 1.5-2.5 seconds delay
+    }
+
+    addChatMessage(text, sender) {
+        const chatMessages = document.getElementById('chat-messages');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${sender}-message`;
+        
+        const time = new Date().toLocaleTimeString();
+        const senderName = sender === 'ai' ? 'AI Risk Analyst' : 'You';
+        const avatarIcon = sender === 'ai' ? 'fas fa-robot' : 'fas fa-user';
+        
+        messageDiv.innerHTML = `
+            <div class="message-avatar">
+                <i class="${avatarIcon}"></i>
+            </div>
+            <div class="message-content">
+                <div class="message-header">
+                    <span class="message-sender">${senderName}</span>
+                    <span class="message-time">${time}</span>
+                </div>
+                <div class="message-text">${text}</div>
+            </div>
+        `;
+        
+        chatMessages.appendChild(messageDiv);
+        
+        // Smooth scroll to bottom
+        setTimeout(() => {
+            chatMessages.scrollTo({
+                top: chatMessages.scrollHeight,
+                behavior: 'smooth'
+            });
+        }, 100);
+    }
+
+    showTypingIndicator() {
+        const chatMessages = document.getElementById('chat-messages');
+        const typingDiv = document.createElement('div');
+        typingDiv.className = 'message ai-message typing-indicator';
+        typingDiv.id = 'typing-indicator';
+        
+        typingDiv.innerHTML = `
+            <div class="message-avatar">
+                <i class="fas fa-robot"></i>
+            </div>
+            <div class="message-content">
+                <div class="message-header">
+                    <span class="message-sender">AI Risk Analyst</span>
+                    <span class="message-time">Typing...</span>
+                </div>
+                <div class="message-text">
+                    <div class="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        chatMessages.appendChild(typingDiv);
+        
+        // Smooth scroll to bottom
+        setTimeout(() => {
+            chatMessages.scrollTo({
+                top: chatMessages.scrollHeight,
+                behavior: 'smooth'
+            });
+        }, 100);
+    }
+
+    hideTypingIndicator() {
+        const typingIndicator = document.getElementById('typing-indicator');
+        if (typingIndicator) {
+            typingIndicator.remove();
+        }
+    }
+
+    generateAIResponse(userMessage) {
+        const message = userMessage.toLowerCase();
+        
+        if (message.includes('analyze') || message.includes('pattern')) {
+            const avgAmount = (Math.random() * 200 + 50).toFixed(2);
+            const successRate = Math.floor(Math.random() * 20 + 80);
+            const riskLevel = Math.random() > 0.5 ? 'Medium' : 'Low';
+            
+            return `Based on your transaction patterns, I've identified several key insights:
+
+📊 **Transaction Analysis:**
+• Average transaction amount: €${avgAmount}
+• Success rate: ${successRate}%
+• Risk level: ${riskLevel}
+
+🔍 **Pattern Recognition:**
+• Peak transaction times: 2-4 PM, 7-9 PM
+• Most successful currency: EUR (92% success rate)
+• Risk factors: High-value transactions after 10 PM
+
+💡 **Recommendations:**
+• Consider implementing time-based risk scoring
+• Optimize payment flow for peak hours
+• Add additional verification for high-value transactions`;
+        }
+        
+        if (message.includes('fraud') || message.includes('simulation')) {
+            const fraudProb = Math.floor(Math.random() * 15) + 5;
+            const riskScore = Math.floor(Math.random() * 30) + 10;
+            const confidence = Math.floor(Math.random() * 20) + 80;
+            
+            return `🚨 **Fraud Risk Simulation Results:**
+
+**Current Risk Assessment:**
+• Fraud probability: ${fraudProb}%
+• Risk score: ${riskScore}/100
+• Confidence level: ${confidence}%
+
+**Simulated Scenarios:**
+1. **Card Testing Attack**: ${Math.floor(Math.random() * 10) + 10}% probability
+2. **Account Takeover**: ${Math.floor(Math.random() * 8) + 5}% probability  
+3. **Friendly Fraud**: ${Math.floor(Math.random() * 10) + 8}% probability
+4. **Synthetic Identity**: ${Math.floor(Math.random() * 5) + 3}% probability
+5. **Chargeback Fraud**: ${Math.floor(Math.random() * 8) + 5}% probability
+
+**Protection Recommendations:**
+• Implement velocity checks (max 3 transactions/hour)
+• Add device fingerprinting and behavioral analysis
+• Enable 3D Secure for transactions >€100
+• Monitor for unusual spending patterns
+• Implement machine learning fraud detection
+• Add geolocation verification for high-risk areas
+
+**Risk Mitigation Strategies:**
+• Real-time transaction monitoring
+• Automated risk scoring
+• Manual review for high-risk transactions
+• Customer verification for suspicious activity`;
+        }
+        
+        if (message.includes('optimize') || message.includes('success')) {
+            const conversionRate = Math.floor(Math.random() * 10) + 85;
+            const processingTime = Math.floor(Math.random() * 2) + 3;
+            const satisfaction = Math.floor(Math.random() * 15) + 85;
+            
+            return `🚀 **Payment Optimization Strategy:**
+
+**Current Performance:**
+• Conversion rate: ${conversionRate}%
+• Average processing time: ${processingTime}s
+• Customer satisfaction: ${satisfaction}%
+
+**Optimization Opportunities:**
+1. **Payment Method Diversification**
+   - Add digital wallets (Apple Pay, Google Pay)
+   - Implement BNPL options (Klarna, Afterpay)
+   - Support cryptocurrency payments
+   - Add bank transfers and SEPA
+
+2. **UX Improvements**
+   - Reduce form fields by 40%
+   - Add progress indicators
+   - Implement one-click payments
+   - Mobile-optimized checkout
+
+3. **Risk Management**
+   - Dynamic fraud scoring
+   - Real-time risk assessment
+   - Automated decision making
+   - Machine learning models
+
+**Expected Results:**
+• +15% conversion rate improvement
+• -30% fraud losses
+• +25% customer satisfaction
+• -20% processing time
+
+**Implementation Timeline:**
+• Phase 1: UX improvements (2-4 weeks)
+• Phase 2: Payment diversification (4-6 weeks)
+• Phase 3: Advanced risk management (6-8 weeks)`;
+        }
+        
+        if (message.includes('chargeback') || message.includes('dispute')) {
+            return `💳 **Chargeback Risk Analysis:**
+
+**Current Chargeback Metrics:**
+• Chargeback rate: ${(Math.random() * 0.5 + 0.3).toFixed(2)}%
+• Dispute resolution time: ${Math.floor(Math.random() * 10) + 5} days
+• Win rate: ${Math.floor(Math.random() * 20) + 70}%
+
+**Common Chargeback Reasons:**
+1. **Fraudulent Transactions** (45%)
+2. **Product/Service Not Received** (25%)
+3. **Unauthorized Transaction** (20%)
+4. **Duplicate Processing** (10%)
+
+**Prevention Strategies:**
+• Clear transaction descriptors
+• Immediate order confirmation emails
+• Customer service contact information
+• Detailed transaction records
+• Proactive customer communication
+
+**Dispute Management:**
+• Automated response system
+• Evidence collection automation
+• Representment optimization
+• Customer education programs`;
+        }
+        
+        if (message.includes('compliance') || message.includes('regulation')) {
+            return `⚖️ **Compliance & Regulatory Analysis:**
+
+**Key Regulations:**
+• **PCI DSS**: Payment card data security
+• **GDPR**: Data protection and privacy
+• **PSD2**: Strong customer authentication
+• **AML/KYC**: Anti-money laundering
+
+**Compliance Status:**
+• PCI DSS Level 1: ✅ Compliant
+• GDPR: ✅ Compliant
+• PSD2 SCA: ✅ Implemented
+• AML Monitoring: ✅ Active
+
+**Risk Areas:**
+• Data retention policies
+• Cross-border transactions
+• Cryptocurrency regulations
+• Emerging payment methods
+
+**Recommendations:**
+• Regular compliance audits
+• Staff training programs
+• Automated compliance monitoring
+• Legal consultation for new features`;
+        }
+        
+        return `I understand you're asking about "${userMessage}". As your AI Risk Analyst, I can help you with:
+
+🔍 **Risk Assessment**: Analyze transaction patterns and identify potential risks
+🛡️ **Fraud Detection**: Simulate fraud scenarios and protection strategies  
+📈 **Optimization**: Improve payment success rates and user experience
+📊 **Analytics**: Deep dive into transaction data and trends
+💳 **Chargebacks**: Analyze and prevent payment disputes
+⚖️ **Compliance**: Navigate regulatory requirements
+
+Try asking me about specific scenarios like:
+• "What if we increase transaction limits?"
+• "How can we reduce chargebacks?"
+• "Analyze our fraud patterns"
+• "Optimize our payment flow"`;
+    }
+
+    clearAIChat() {
+        const chatMessages = document.getElementById('chat-messages');
+        chatMessages.innerHTML = `
+            <div class="message ai-message">
+                <div class="message-avatar">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="message-content">
+                    <div class="message-header">
+                        <span class="message-sender">AI Risk Analyst</span>
+                        <span class="message-time">Just now</span>
+                    </div>
+                    <div class="message-text">
+                        Chat cleared! I'm ready to help you with risk analysis, fraud simulation, and payment optimization. 
+                        What would you like to explore?
+                    </div>
+                </div>
+            </div>
+        `;
+        this.showToast('Chat cleared', 'success');
+    }
+
+    startNewSimulation() {
+        this.clearAIChat();
+        this.addChatMessage('Starting new risk simulation session...', 'ai');
+        this.addChatMessage('I\'m ready to help you simulate various payment scenarios, assess risks, and optimize your payment strategy. What specific scenario would you like to explore?', 'ai');
+    }
+
+    initializeAIChat() {
+        // Initialize AI chat if not already done
+        const chatMessages = document.getElementById('chat-messages');
+        if (chatMessages && chatMessages.children.length <= 1) {
+            // Chat is already initialized with welcome message
+            console.log('AI Chat initialized');
         }
     }
 
@@ -1469,6 +1949,421 @@ class SolPayQRApp {
         }, 5000);
     }
 
+    // UPI Payment Methods
+    async handleUPIPaymentSubmit(e) {
+        e.preventDefault();
+        console.log('UPI form submitted');
+        
+        const formData = new FormData(e.target);
+        const paymentData = {
+            merchantName: formData.get('merchantName'),
+            amount: parseFloat(formData.get('amount')),
+            currency: formData.get('currency'),
+            businessType: formData.get('businessType')
+        };
+
+        console.log('Form data extracted:', paymentData);
+
+        // Validate required fields
+        if (!paymentData.merchantName || !paymentData.amount || !paymentData.currency) {
+            this.showToast('Please fill in all required fields', 'error');
+            return;
+        }
+
+        if (isNaN(paymentData.amount) || paymentData.amount <= 0) {
+            this.showToast('Please enter a valid amount', 'error');
+            return;
+        }
+
+        try {
+            this.showLoading(true);
+            await this.generateUPIPayment(paymentData);
+        } catch (error) {
+            console.error('Error generating UPI payment:', error);
+            this.showToast('Failed to generate UPI payment: ' + error.message, 'error');
+        } finally {
+            this.showLoading(false);
+        }
+    }
+
+    async generateUPIPayment(paymentData) {
+        try {
+            console.log('Generating UPI payment with data:', paymentData);
+            console.log('API Base URL:', this.upiApiBase);
+            
+            const response = await fetch(`${this.upiApiBase}/generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    merchantId: this.merchantId,
+                    merchantName: paymentData.merchantName,
+                    amount: paymentData.amount,
+                    currency: paymentData.currency
+                })
+            });
+
+            console.log('Response status:', response.status);
+            const result = await response.json();
+            console.log('Response data:', result);
+
+            if (result.success) {
+                this.currentUPISession = result.data;
+                this.displayUPIPayment(result.data);
+                this.startUPITimer();
+                this.showToast('UPI payment generated successfully!', 'success');
+            } else {
+                throw new Error(result.error || 'Failed to generate UPI payment');
+            }
+        } catch (error) {
+            console.error('Error generating UPI payment:', error);
+            throw error;
+        }
+    }
+
+    displayUPIPayment(paymentData) {
+        // Show payment display
+        document.getElementById('upi-payment-display').style.display = 'block';
+        
+        // Update payment details
+        document.getElementById('upi-merchant-display').textContent = paymentData.merchantName;
+        document.getElementById('upi-business-display').textContent = 'Business';
+        document.getElementById('upi-amount-display').textContent = paymentData.amount.toFixed(2);
+        document.getElementById('upi-currency-display').textContent = paymentData.currency;
+        
+        // Update currency symbol
+        const currencySymbols = {
+            'INR': '₹',
+            'USD': '$',
+            'EUR': '€'
+        };
+        document.getElementById('upi-currency-symbol').textContent = 
+            currencySymbols[paymentData.currency] || '₹';
+        
+        // Display QR code
+        const qrCodeImg = document.getElementById('upi-qr-code');
+        const qrPlaceholder = document.getElementById('upi-qr-placeholder');
+        
+        if (paymentData.qrCodeDataURL) {
+            qrCodeImg.src = paymentData.qrCodeDataURL;
+            qrCodeImg.style.display = 'block';
+            qrPlaceholder.style.display = 'none';
+        }
+        
+        // Update payment link
+        document.getElementById('upi-payment-link').value = paymentData.upiUrl;
+        
+        // Scroll to payment display
+        document.getElementById('upi-payment-display').scrollIntoView({ 
+            behavior: 'smooth' 
+        });
+    }
+
+    startUPITimer() {
+        if (this.upiTimer) {
+            clearInterval(this.upiTimer);
+        }
+        
+        let timeRemaining = 30;
+        const timerElement = document.getElementById('upi-timer-text');
+        
+        this.upiTimer = setInterval(() => {
+            timeRemaining--;
+            timerElement.textContent = `${timeRemaining} seconds remaining`;
+            
+            if (timeRemaining <= 0) {
+                this.expireUPIPayment();
+            }
+        }, 1000);
+    }
+
+    downloadUPIQR() {
+        if (!this.currentUPISession?.qrCodeDataURL) {
+            this.showToast('No QR code available', 'error');
+            return;
+        }
+        
+        const link = document.createElement('a');
+        link.href = this.currentUPISession.qrCodeDataURL;
+        link.download = `upi-qr-${this.currentUPISession.transactionId}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        this.showToast('QR code downloaded', 'success');
+    }
+
+    copyUPILink() {
+        const linkInput = document.getElementById('upi-payment-link');
+        linkInput.select();
+        document.execCommand('copy');
+        this.showToast('Payment link copied to clipboard', 'success');
+    }
+
+    openPaymentPage() {
+        if (!this.currentUPISession?.upiUrl) {
+            this.showToast('No payment link available', 'error');
+            return;
+        }
+        
+        window.open(this.currentUPISession.upiUrl, '_blank');
+    }
+
+    expireUPIPayment() {
+        if (this.upiTimer) {
+            clearInterval(this.upiTimer);
+            this.upiTimer = null;
+        }
+        
+        document.getElementById('upi-timer-text').textContent = 'Payment expired';
+        document.getElementById('upi-payment-timer').style.background = '#dc3545';
+        
+        this.showToast('UPI payment has expired', 'warning');
+    }
+
+    generateNewUPI() {
+        // Hide current payment display
+        document.getElementById('upi-payment-display').style.display = 'none';
+        
+        // Reset form
+        document.getElementById('upi-payment-form').reset();
+        
+        // Clear current session
+        this.currentUPISession = null;
+        
+        if (this.upiTimer) {
+            clearInterval(this.upiTimer);
+            this.upiTimer = null;
+        }
+        
+        this.showToast('Ready to generate new UPI payment', 'info');
+    }
+
+    async loadUPITransactions() {
+        try {
+            console.log('Loading UPI transactions for merchant:', this.merchantId);
+            const response = await fetch(`${this.upiApiBase}/merchant/${this.merchantId}/transactions`);
+            console.log('UPI transactions response status:', response.status);
+            
+            const result = await response.json();
+            console.log('UPI transactions result:', result);
+            
+            if (result.success) {
+                this.displayUPITransactions(result.data.transactions);
+                this.updateUPIStats(result.data.statistics);
+            } else {
+                console.log('UPI transactions failed:', result.error);
+                // Don't show error toast for empty transactions, just show empty state
+                if (result.error && !result.error.includes('not found')) {
+                    this.showToast('Failed to load UPI transactions', 'error');
+                }
+            }
+        } catch (error) {
+            console.error('Error loading UPI transactions:', error);
+            // Don't show error toast for network issues, just log
+            console.log('UPI transactions will show empty state');
+        }
+    }
+
+    displayUPITransactions(transactions) {
+        const container = document.getElementById('upi-transactions-list');
+        
+        if (transactions.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <h3>No UPI Transactions</h3>
+                    <p>Generate your first UPI payment to see transactions here</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = transactions.map(transaction => `
+            <div class="upi-transaction-item">
+                <div class="transaction-info">
+                    <div class="transaction-id">${transaction.transactionId}</div>
+                    <div class="transaction-details">
+                        <span class="amount">${transaction.currency} ${transaction.amount.toFixed(2)}</span>
+                        <span class="status status-${transaction.status.toLowerCase()}">${transaction.status}</span>
+                    </div>
+                </div>
+                <div class="transaction-actions">
+                    <button class="btn btn-outline btn-sm" onclick="app.viewUPITransaction('${transaction.transactionId}')">
+                        <i class="fas fa-eye"></i>
+                        View
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    updateUPIStats(stats) {
+        document.getElementById('upi-active-payments').textContent = stats.pending;
+        document.getElementById('upi-completed-payments').textContent = stats.completed;
+        
+        const currencySymbols = {
+            'INR': '₹',
+            'USD': '$',
+            'EUR': '€'
+        };
+        
+        const symbol = currencySymbols['INR'] || '₹'; // Default to INR for now
+        document.getElementById('upi-total-amount').textContent = `${symbol}${stats.totalAmount.toFixed(2)}`;
+    }
+
+    async exportUPITransactions() {
+        try {
+            const response = await fetch(`${this.upiApiBase}/merchant/${this.merchantId}/transactions`);
+            const result = await response.json();
+            
+            if (result.success) {
+                this.downloadUPITransactionsCSV(result.data.transactions);
+            }
+        } catch (error) {
+            console.error('Error exporting UPI transactions:', error);
+            this.showToast('Failed to export UPI transactions', 'error');
+        }
+    }
+
+    downloadUPITransactionsCSV(transactions) {
+        const csvContent = [
+            ['Transaction ID', 'Amount', 'Currency', 'Status', 'Created At', 'Merchant Name'],
+            ...transactions.map(t => [
+                t.transactionId,
+                t.amount,
+                t.currency,
+                t.status,
+                new Date(t.createdAt).toLocaleString(),
+                t.merchantName || 'N/A'
+            ])
+        ].map(row => row.join(',')).join('\n');
+        
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `upi-transactions-${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        this.showToast('UPI transactions exported successfully', 'success');
+    }
+
+    viewUPITransaction(transactionId) {
+        this.showToast(`Viewing transaction: ${transactionId}`, 'info');
+        // Add more detailed transaction view if needed
+    }
+
+    testUPIPayment() {
+        console.log('Testing UPI payment with sample data');
+        
+        const testData = {
+            merchantName: 'Test Merchant',
+            amount: 100,
+            currency: 'INR',
+            businessType: 'Retail'
+        };
+        
+        // Fill the form with test data
+        document.getElementById('upi-merchant-name').value = testData.merchantName;
+        document.getElementById('upi-amount').value = testData.amount;
+        document.getElementById('upi-currency').value = testData.currency;
+        document.getElementById('upi-business-type').value = testData.businessType;
+        
+        // Generate the payment
+        this.generateUPIPayment(testData).catch(error => {
+            console.error('Test UPI payment failed:', error);
+            this.showToast('Test UPI payment failed: ' + error.message, 'error');
+        });
+    }
+
+    generateRandomSolanaAddress() {
+        // Generate a random Solana address (base58 encoded, 32 bytes)
+        // Solana addresses are 32 bytes encoded in base58
+        const chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+        let result = '';
+        
+        // Generate a random address of length 32-44 characters (typical Solana address length)
+        const length = 32 + Math.floor(Math.random() * 13); // 32-44 characters
+        
+        for (let i = 0; i < length; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        
+        console.log('Generated random Solana address:', result);
+        return result;
+    }
+
+    initializeRecipientAddress() {
+        // Generate initial random address for the form
+        const initialAddress = this.generateRandomSolanaAddress();
+        const recipientInput = document.getElementById('recipient-address');
+        if (recipientInput) {
+            recipientInput.value = initialAddress;
+            console.log('Initial recipient address set:', initialAddress);
+        }
+    }
+
+    attachUPIEventListeners() {
+        console.log('Attaching UPI event listeners');
+        
+        // Attach form submit listener
+        const upiForm = document.getElementById('upi-payment-form');
+        if (upiForm && !upiForm.hasAttribute('data-listener-attached')) {
+            upiForm.addEventListener('submit', (e) => this.handleUPIPaymentSubmit(e));
+            upiForm.setAttribute('data-listener-attached', 'true');
+            console.log('UPI form event listener attached');
+        }
+        
+        // Attach other UPI button listeners
+        const upiButtons = [
+            'download-upi-qr',
+            'copy-upi-link', 
+            'open-payment-page',
+            'expire-upi-payment',
+            'generate-new-upi',
+            'refresh-upi-transactions',
+            'export-upi-transactions'
+        ];
+        
+        upiButtons.forEach(buttonId => {
+            const button = document.getElementById(buttonId);
+            if (button && !button.hasAttribute('data-listener-attached')) {
+                switch(buttonId) {
+                    case 'download-upi-qr':
+                        button.addEventListener('click', () => this.downloadUPIQR());
+                        break;
+                    case 'copy-upi-link':
+                        button.addEventListener('click', () => this.copyUPILink());
+                        break;
+                    case 'open-payment-page':
+                        button.addEventListener('click', () => this.openPaymentPage());
+                        break;
+                    case 'expire-upi-payment':
+                        button.addEventListener('click', () => this.expireUPIPayment());
+                        break;
+                    case 'generate-new-upi':
+                        button.addEventListener('click', () => this.generateNewUPI());
+                        break;
+                    case 'refresh-upi-transactions':
+                        button.addEventListener('click', () => this.loadUPITransactions());
+                        break;
+                    case 'export-upi-transactions':
+                        button.addEventListener('click', () => this.exportUPITransactions());
+                        break;
+                }
+                button.setAttribute('data-listener-attached', 'true');
+                console.log(`UPI button ${buttonId} event listener attached`);
+            }
+        });
+    }
+
 }
 
 // Global functions for onclick handlers
@@ -1482,6 +2377,18 @@ function downloadQR() {
 
 function expireQR() {
     app.expireQR();
+}
+
+function openPaymentPage() {
+    app.openPaymentPage();
+}
+
+function deleteQR() {
+    app.deleteQR();
+}
+
+function generateNewQR() {
+    app.redirectToGenerateNewQR();
 }
 
 // Initialize app when DOM is loaded

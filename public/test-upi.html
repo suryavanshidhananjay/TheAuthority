@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPI Payment Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .form-group { margin: 10px 0; }
+        label { display: block; margin-bottom: 5px; }
+        input, select { padding: 8px; width: 200px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
+        .result { margin-top: 20px; padding: 10px; background: #f8f9fa; border: 1px solid #dee2e6; }
+        .error { background: #f8d7da; border-color: #dc3545; }
+        .success { background: #d4edda; border-color: #28a745; }
+    </style>
+</head>
+<body>
+    <h1>UPI Payment Test</h1>
+    
+    <form id="test-form">
+        <div class="form-group">
+            <label for="merchantName">Merchant Name:</label>
+            <input type="text" id="merchantName" name="merchantName" value="Test Merchant" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="amount">Amount:</label>
+            <input type="number" id="amount" name="amount" value="100" step="0.01" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="currency">Currency:</label>
+            <select id="currency" name="currency" required>
+                <option value="INR">INR</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+            </select>
+        </div>
+        
+        <button type="submit">Generate UPI Payment</button>
+    </form>
+    
+    <div id="result" class="result" style="display: none;"></div>
+    
+    <script>
+        document.getElementById('test-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const paymentData = {
+                merchantId: 'test-merchant-123',
+                merchantName: formData.get('merchantName'),
+                amount: parseFloat(formData.get('amount')),
+                currency: formData.get('currency')
+            };
+            
+            console.log('Testing UPI payment with:', paymentData);
+            
+            try {
+                const response = await fetch('/api/upi/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(paymentData)
+                });
+                
+                console.log('Response status:', response.status);
+                const result = await response.json();
+                console.log('Response data:', result);
+                
+                const resultDiv = document.getElementById('result');
+                resultDiv.style.display = 'block';
+                
+                if (result.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        <h3>Success!</h3>
+                        <p><strong>Session ID:</strong> ${result.data.sessionId}</p>
+                        <p><strong>Transaction ID:</strong> ${result.data.transactionId}</p>
+                        <p><strong>Amount:</strong> ${result.data.currency} ${result.data.amount}</p>
+                        <p><strong>Payment URL:</strong> <a href="${result.data.upiUrl}" target="_blank">${result.data.upiUrl}</a></p>
+                        <p><strong>QR Code:</strong> <img src="${result.data.qrCodeDataURL}" style="max-width: 200px;"></p>
+                    `;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `<h3>Error:</h3><p>${result.error}</p>`;
+                }
+            } catch (error) {
+                console.error('Test error:', error);
+                const resultDiv = document.getElementById('result');
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `<h3>Network Error:</h3><p>${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

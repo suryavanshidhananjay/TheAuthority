@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const qrRoutes = require('./routes/qrRoutes');
+const upiRoutes = require('./routes/upiRoutes');
 const DynamicQRManager = require('./qrModule');
 
 const app = express();
@@ -19,6 +20,7 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 // Routes
 app.use('/api/qr', qrRoutes);
+app.use('/api/upi', upiRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -45,6 +47,16 @@ app.get('/dashboard', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
+// UPI payment page - serve the customer payment page
+app.get('/upi/pay', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/upi-payment.html'));
+});
+
+// UPI test page
+app.get('/test-upi', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/test-upi.html'));
+});
+
 // Error handling middleware
 app.use((error, req, res, next) => {
     console.error('Unhandled error:', error);
@@ -69,7 +81,8 @@ app.listen(PORT, () => {
     console.log(`🚀 ZyncPay Dynamic QR Service running on port ${PORT}`);
     console.log(`🌐 Web Interface: http://localhost:${PORT}/`);
     console.log(`📱 Health check: http://localhost:${PORT}/health`);
-    console.log(`📋 API endpoints: http://localhost:${PORT}/api/qr/*`);
+    console.log(`📋 QR API endpoints: http://localhost:${PORT}/api/qr/*`);
+    console.log(`💳 UPI API endpoints: http://localhost:${PORT}/api/upi/*`);
 });
 
 // Graceful shutdown

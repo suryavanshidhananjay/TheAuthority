@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPI Payment - ZyncPay</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="upi-payment.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="upi-payment-container">
+        <!-- Header -->
+        <div class="payment-header">
+            <div class="logo">
+                <i class="fas fa-qrcode"></i>
+                <span>ZyncPay</span>
+            </div>
+            <div class="payment-status" id="payment-status">
+                <i class="fas fa-clock"></i>
+                <span>Processing Payment</span>
+            </div>
+        </div>
+
+        <!-- Payment Details -->
+        <div class="payment-details" id="payment-details">
+            <div class="merchant-info">
+                <div class="merchant-avatar">
+                    <i class="fas fa-store"></i>
+                </div>
+                <div class="merchant-details">
+                    <h2 id="merchant-name">Loading...</h2>
+                    <p class="merchant-type">Business</p>
+                </div>
+            </div>
+
+            <div class="amount-section">
+                <div class="amount-display">
+                    <span class="currency-symbol">₹</span>
+                    <span class="amount" id="payment-amount">0.00</span>
+                    <span class="currency-code" id="currency-code">INR</span>
+                </div>
+                <p class="amount-label">Amount to Pay</p>
+            </div>
+
+            <div class="payment-timer" id="payment-timer">
+                <div class="timer-circle">
+                    <svg class="timer-svg" viewBox="0 0 100 100">
+                        <circle class="timer-bg" cx="50" cy="50" r="45"></circle>
+                        <circle class="timer-progress" cx="50" cy="50" r="45" id="timer-progress"></circle>
+                    </svg>
+                    <div class="timer-text">
+                        <span id="timer-seconds">15</span>
+                        <small>seconds</small>
+                    </div>
+                </div>
+                <p class="timer-label">Payment expires in</p>
+            </div>
+        </div>
+
+        <!-- Payment Form -->
+        <div class="payment-form" id="payment-form">
+            <div class="form-header">
+                <h3>Complete Payment</h3>
+                <p>Enter your payment details to proceed</p>
+            </div>
+
+            <form id="upi-payment-form">
+                <div class="form-group">
+                    <label for="customer-name">Full Name</label>
+                    <input type="text" id="customer-name" name="customerName" required 
+                           placeholder="Enter your full name">
+                </div>
+
+                <div class="form-group">
+                    <label for="customer-phone">Phone Number</label>
+                    <input type="tel" id="customer-phone" name="customerPhone" required 
+                           placeholder="+91-XXXXX-XXXXX" pattern="[0-9]{10}">
+                </div>
+
+                <div class="form-group">
+                    <label for="customer-email">Email (Optional)</label>
+                    <input type="email" id="customer-email" name="customerEmail" 
+                           placeholder="your.email@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="payment-method">Payment Method</label>
+                    <select id="payment-method" name="paymentMethod" required>
+                        <option value="UPI">UPI Payment</option>
+                        <option value="CARD">Card Payment</option>
+                        <option value="NETBANKING">Net Banking</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="pay-button" id="pay-button">
+                    <i class="fas fa-credit-card"></i>
+                    <span>Pay Now</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Payment Success -->
+        <div class="payment-success" id="payment-success" style="display: none;">
+            <div class="success-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <h2>Payment Successful!</h2>
+            <p>Your payment has been processed successfully.</p>
+            
+            <div class="transaction-details">
+                <div class="detail-row">
+                    <span class="label">Transaction ID:</span>
+                    <span class="value" id="transaction-id">-</span>
+                </div>
+                <div class="detail-row">
+                    <span class="label">Payment Reference:</span>
+                    <span class="value" id="payment-reference">-</span>
+                </div>
+                <div class="detail-row">
+                    <span class="label">UTR Number:</span>
+                    <span class="value" id="utr-number">-</span>
+                </div>
+                <div class="detail-row">
+                    <span class="label">Amount Paid:</span>
+                    <span class="value" id="amount-paid">-</span>
+                </div>
+            </div>
+
+            <div class="success-actions">
+                <button class="btn-secondary" onclick="downloadReceipt()">
+                    <i class="fas fa-download"></i>
+                    Download Receipt
+                </button>
+                <button class="btn-primary" onclick="closePayment()">
+                    <i class="fas fa-times"></i>
+                    Close
+                </button>
+            </div>
+        </div>
+
+        <!-- Payment Error -->
+        <div class="payment-error" id="payment-error" style="display: none;">
+            <div class="error-icon">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h2>Payment Failed</h2>
+            <p id="error-message">Something went wrong. Please try again.</p>
+            
+            <div class="error-actions">
+                <button class="btn-primary" onclick="retryPayment()">
+                    <i class="fas fa-redo"></i>
+                    Try Again
+                </button>
+                <button class="btn-secondary" onclick="closePayment()">
+                    <i class="fas fa-times"></i>
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loading-overlay" style="display: none;">
+            <div class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+            </div>
+            <p>Processing Payment...</p>
+        </div>
+    </div>
+
+    <script src="upi-payment.js"></script>
+</body>
+</html>
