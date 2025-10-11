@@ -12,7 +12,10 @@ const PORT = process.env.PORT || 3001;
 const qrManager = new DynamicQRManager();
 
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: process.env.NODE_ENV === 'production' ? ['https://your-vercel-app.vercel.app'] : true,
+    credentials: true
+}));
 app.use(express.json());
 
 // Serve static files from public directory
@@ -74,6 +77,11 @@ app.use('*', (req, res) => {
         error: 'Endpoint not found',
         path: req.originalUrl
     });
+});
+
+// Catch-all handler for SPA routing (must be last)
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
 // Start server

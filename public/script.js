@@ -1,6 +1,6 @@
 class SolPayQRApp {
     constructor() {
-        this.apiBase = 'http://localhost:3001/api/qr';
+        this.apiBase = '/api/qr';
         this.currentQRId = null;
         this.statusInterval = null;
         this.merchantId = 'zyncpay-merchant-123';
@@ -14,7 +14,7 @@ class SolPayQRApp {
             totalAmount: 0
         };
         this.transactionHistory = []; // Store transaction history
-        this.upiApiBase = 'http://localhost:3001/api/upi'; // UPI API base
+        this.upiApiBase = '/api/upi'; // UPI API base
         this.currentUPISession = null; // Current UPI payment session
         this.upiTimer = null; // UPI payment timer
         this.initializeApp();
