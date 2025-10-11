@@ -49,7 +49,6 @@ class SolPayQRApp {
                 email: 'test@zyncpay.com',
                 uid: 'test-uid-123'
             };
-            this.updateUserDisplay();
             return;
         }
         
@@ -57,7 +56,6 @@ class SolPayQRApp {
             const user = JSON.parse(userData);
             console.log('Authenticated user:', user);
             this.currentUser = user;
-            this.updateUserDisplay();
         } catch (error) {
             console.error('Error parsing user data:', error);
             localStorage.removeItem('userData');
@@ -67,7 +65,6 @@ class SolPayQRApp {
                 email: 'test@zyncpay.com',
                 uid: 'test-uid-123'
             };
-            this.updateUserDisplay();
         }
     }
 
@@ -129,15 +126,6 @@ class SolPayQRApp {
             this.clearActivityLog();
         });
 
-        // Logout button
-        document.getElementById('logout-btn')?.addEventListener('click', () => {
-            this.handleLogout();
-        });
-
-        // Test login button
-        document.getElementById('test-login-btn')?.addEventListener('click', () => {
-            this.testLogin();
-        });
 
         // Auto-refresh dashboard every 5 seconds
         setInterval(() => {
@@ -1068,37 +1056,7 @@ class SolPayQRApp {
         this.showToast('Activity log cleared', 'success');
     }
 
-    updateUserDisplay() {
-        const merchantNameElement = document.getElementById('merchant-name');
-        if (merchantNameElement && this.currentUser) {
-            merchantNameElement.textContent = this.currentUser.name || 'ZyncPay Merchant';
-        }
-    }
 
-    testLogin() {
-        // Create test user data and redirect to login page
-        const testUserData = {
-            name: 'Test User',
-            email: 'test@zyncpay.com',
-            uid: 'test-uid-123',
-            createdAt: new Date().toISOString()
-        };
-        
-        localStorage.setItem('userData', JSON.stringify(testUserData));
-        this.showToast('Test user data created, redirecting to login...', 'success');
-        setTimeout(() => {
-            window.location.href = '/login';
-        }, 1000);
-    }
-
-    handleLogout() {
-        // Clear user data and redirect to login page
-        localStorage.removeItem('userData');
-        this.showToast('Logged out successfully', 'success');
-        setTimeout(() => {
-            window.location.href = '/login';
-        }, 1000);
-    }
 }
 
 // Global functions for onclick handlers
