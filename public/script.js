@@ -1186,29 +1186,8 @@ class SolPayQRApp {
     }
 
     updateVerificationStats(qrCodes) {
-        let verifiedCount = 0;
-        let pendingCount = 0;
-        let syncIssues = 0;
-
-        // For demo purposes, simulate some verification states
-        qrCodes.forEach(qr => {
-            const random = Math.random();
-            if (random > 0.7) {
-                verifiedCount++;
-            } else if (random > 0.4) {
-                pendingCount++;
-            } else {
-                syncIssues++;
-            }
-        });
-
-        const verifiedEl = document.getElementById('verified-count');
-        const pendingEl = document.getElementById('pending-count');
-        const syncIssuesEl = document.getElementById('sync-issues-count');
-
-        if (verifiedEl) verifiedEl.textContent = verifiedCount;
-        if (pendingEl) pendingEl.textContent = pendingCount;
-        if (syncIssuesEl) syncIssuesEl.textContent = syncIssues;
+        // Verification status cards removed - no longer needed
+        console.log('Verification stats updated for', qrCodes.length, 'QR codes');
     }
 
     addVerificationLog(qrId, status, details) {
@@ -1262,14 +1241,25 @@ class SolPayQRApp {
         try {
             this.showToast('Loading AI insights...', 'info');
             
+            console.log('Loading AI insights for merchant:', this.merchantId);
+            console.log('API Base URL:', this.apiBase);
+            
             // Get AI insights for merchant
-            const response = await fetch(`${this.apiBase}/ai-insights?merchantId=${this.merchantId}`);
+            const url = `${this.apiBase}/ai-insights?merchantId=${this.merchantId}`;
+            console.log('Requesting URL:', url);
+            
+            const response = await fetch(url);
+            console.log('Response status:', response.status);
+            console.log('Response headers:', response.headers);
+            
             const result = await response.json();
+            console.log('AI insights result:', result);
 
             if (result.success) {
                 this.displayAIInsights(result.data);
                 this.showToast('AI insights updated', 'success');
             } else {
+                console.error('AI insights failed:', result);
                 this.showToast('Failed to load AI insights', 'error');
             }
         } catch (error) {
@@ -1279,21 +1269,32 @@ class SolPayQRApp {
     }
 
     displayAIInsights(data) {
+        console.log('Displaying AI insights:', data);
+        
         // Update AI cards
         const successRateEl = document.getElementById('ai-success-rate');
         const riskScoreEl = document.getElementById('ai-risk-score');
         const fraudRiskEl = document.getElementById('ai-fraud-risk');
 
+        console.log('AI elements found:', {
+            successRateEl: !!successRateEl,
+            riskScoreEl: !!riskScoreEl,
+            fraudRiskEl: !!fraudRiskEl
+        });
+
         if (successRateEl) {
             successRateEl.textContent = `${data.insights.successRate}%`;
+            console.log('Updated success rate:', data.insights.successRate);
         }
 
         if (riskScoreEl) {
             riskScoreEl.textContent = data.insights.riskTrend === 'Decreasing' ? 'Low' : 'Medium';
+            console.log('Updated risk score:', data.insights.riskTrend);
         }
 
         if (fraudRiskEl) {
             fraudRiskEl.textContent = data.insights.riskTrend === 'Decreasing' ? 'Low' : 'Medium';
+            console.log('Updated fraud risk:', data.insights.riskTrend);
         }
 
         // Update recommendations
@@ -1301,8 +1302,14 @@ class SolPayQRApp {
     }
 
     updateAIRecommendations(recommendations) {
+        console.log('Updating AI recommendations:', recommendations);
         const container = document.getElementById('ai-recommendations');
-        if (!container) return;
+        console.log('Recommendations container found:', !!container);
+        
+        if (!container) {
+            console.error('AI recommendations container not found!');
+            return;
+        }
 
         container.innerHTML = recommendations.map(rec => `
             <div class="recommendation-item">
@@ -1310,6 +1317,8 @@ class SolPayQRApp {
                 <span>${rec}</span>
             </div>
         `).join('');
+        
+        console.log('Updated recommendations HTML');
     }
 
     async analyzePaymentWithAI(qrId) {
