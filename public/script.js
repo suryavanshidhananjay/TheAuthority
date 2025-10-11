@@ -619,8 +619,7 @@ class SolPayQRApp {
         this.animateNumber('total-qr-count', totalCount);
         this.animateNumber('expired-qr-count', expiredCount);
         
-        // Calculate total pending amount from active QR codes
-        this.calculatePendingAmount();
+        // Pending amount calculation removed as requested
         
         // Store last stats for trend comparison
         this.lastStats = {
@@ -1044,8 +1043,16 @@ class SolPayQRApp {
     }
 
     updateStatisticsDisplay(data) {
-        // Statistics display removed as requested
-        console.log('Statistics data:', data);
+        // Update dashboard statistics
+        const activeCountEl = document.getElementById('active-qr-count');
+        const totalCountEl = document.getElementById('total-qr-count');
+        const expiredCountEl = document.getElementById('expired-qr-count');
+        
+        if (activeCountEl) activeCountEl.textContent = data.activeQRCodes || 0;
+        if (totalCountEl) totalCountEl.textContent = data.totalGenerated || 0;
+        if (expiredCountEl) expiredCountEl.textContent = data.expiredQRCodes || 0;
+        
+        console.log('Dashboard statistics updated:', data);
     }
 
     updateCurrencyBreakdown(data) {
