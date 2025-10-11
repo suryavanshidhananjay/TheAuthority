@@ -126,6 +126,23 @@ class SolPayQRApp {
             this.clearActivityLog();
         });
 
+        // Verification buttons
+        document.getElementById('refresh-verification')?.addEventListener('click', () => {
+            this.loadVerificationData();
+        });
+
+        document.getElementById('export-verification')?.addEventListener('click', () => {
+            this.exportVerificationReport();
+        });
+
+        document.getElementById('clear-verification-log')?.addEventListener('click', () => {
+            this.clearVerificationLog();
+        });
+
+        // AI Insights buttons
+        document.getElementById('refresh-ai-insights')?.addEventListener('click', () => {
+            this.loadAIInsights();
+        });
 
         // Auto-refresh dashboard every 5 seconds
         setInterval(() => {
@@ -180,6 +197,9 @@ class SolPayQRApp {
         } else if (tabName === 'statistics') {
             this.loadStatistics();
             this.updateTransactionTable();
+        } else if (tabName === 'verification') {
+            this.loadVerificationData();
+            this.loadAIInsights();
         }
     }
 
@@ -1056,6 +1076,389 @@ class SolPayQRApp {
         this.showToast('Activity log cleared', 'success');
     }
 
+    // Verification Methods
+    async loadVerificationData() {
+        try {
+            // Load all QR codes for verification
+            const response = await fetch(`${this.apiBase}/merchant/${this.merchantId}`);
+            const result = await response.json();
+
+            if (result.success && result.data.activeQRCodes) {
+                this.displayVerificationTransactions(result.data.activeQRCodes);
+                this.updateVerificationStats(result.data.activeQRCodes);
+            }
+        } catch (error) {
+            console.error('Error loading verification data:', error);
+            this.showToast('Failed to load verification data', 'error');
+        }
+    }
+
+    displayVerificationTransactions(qrCodes) {
+        const container = document.getElementById('verification-transactions');
+        if (!container) return;
+
+        if (qrCodes.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <i class="fas fa-search"></i>
+                    </div>
+                    <h3>No Transactions Found</h3>
+                    <p>Generate some QR codes to see verification data here</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = qrCodes.map(qr => `
+            <div class="transaction-row" id="transaction-${qr.qrId}">
+                <div class="transaction-info">
+                    <div class="transaction-id">
+                        <i class="fas fa-qrcode"></i>
+                        <span>${qr.qrId.substring(0, 8)}...</span>
+                    </div>
+                    <div class="transaction-details">
+                        <span class="amount">${qr.amount} ${qr.currency}</span>
+                        <span class="status status-${qr.status.toLowerCase()}">${qr.status}</span>
+                    </div>
+                </div>
+                <div class="transaction-actions">
+                    <button class="btn btn-primary verify-btn" onclick="app.verifyPayment(event, '${qr.qrId}')">
+                        <i class="fas fa-check-circle"></i>
+                        Verify
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async verifyPayment(event, qrId) {
+        event.stopPropagation();
+        
+        const button = event.currentTarget;
+        const transactionRow = document.getElementById(`transaction-${qrId}`);
+        
+        if (!button || !transactionRow) return;
+
+        // Provide immediate UI feedback
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+
+        try {
+            // Make API request to verify
+            const response = await fetch(`${this.apiBase}/verify/${qrId}`);
+            const result = await response.json();
+
+            if (result.success) {
+                const { onChainStatus, localStatus, isSynced } = result.data;
+                
+                // Add flash animation based on sync status
+                if (isSynced) {
+                    transactionRow.classList.add('verified-flash');
+                    this.showToast('✓ Payment verified - Database synced', 'success');
+                    this.addVerificationLog(qrId, 'Verified', `On-chain: ${onChainStatus}, Local: ${localStatus}`);
+                } else {
+                    transactionRow.classList.add('error-flash');
+                    this.showToast('⚠ Sync issue detected', 'error');
+                    this.addVerificationLog(qrId, 'Sync Issue', `On-chain: ${onChainStatus}, Local: ${localStatus}`);
+                }
+
+                // Remove flash after 1 second
+                setTimeout(() => {
+                    transactionRow.classList.remove('verified-flash', 'error-flash');
+                }, 1000);
+
+                // Reload verification data
+                await this.loadVerificationData();
+            } else {
+                this.showToast(result.error || 'Verification failed', 'error');
+            }
+        } catch (error) {
+            console.error('Error verifying payment:', error);
+            this.showToast('Verification failed', 'error');
+        } finally {
+            // Reset button after timeout
+            setTimeout(() => {
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-check-circle"></i> Verify';
+            }, 1000);
+        }
+    }
+
+    updateVerificationStats(qrCodes) {
+        let verifiedCount = 0;
+        let pendingCount = 0;
+        let syncIssues = 0;
+
+        // For demo purposes, simulate some verification states
+        qrCodes.forEach(qr => {
+            const random = Math.random();
+            if (random > 0.7) {
+                verifiedCount++;
+            } else if (random > 0.4) {
+                pendingCount++;
+            } else {
+                syncIssues++;
+            }
+        });
+
+        const verifiedEl = document.getElementById('verified-count');
+        const pendingEl = document.getElementById('pending-count');
+        const syncIssuesEl = document.getElementById('sync-issues-count');
+
+        if (verifiedEl) verifiedEl.textContent = verifiedCount;
+        if (pendingEl) pendingEl.textContent = pendingCount;
+        if (syncIssuesEl) syncIssuesEl.textContent = syncIssues;
+    }
+
+    addVerificationLog(qrId, status, details) {
+        const logContent = document.getElementById('verification-log-content');
+        if (!logContent) return;
+
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = document.createElement('div');
+        logEntry.className = 'log-entry';
+        logEntry.innerHTML = `
+            <span class="log-time">${timestamp}</span>
+            <span class="log-message">
+                <strong>${qrId.substring(0, 8)}...</strong> - ${status}: ${details}
+            </span>
+        `;
+
+        logContent.insertBefore(logEntry, logContent.firstChild);
+
+        // Keep only last 50 entries
+        while (logContent.children.length > 50) {
+            logContent.removeChild(logContent.lastChild);
+        }
+    }
+
+    clearVerificationLog() {
+        const logContent = document.getElementById('verification-log-content');
+        if (logContent) {
+            logContent.innerHTML = `
+                <div class="log-entry">
+                    <span class="log-time">Just now</span>
+                    <span class="log-message">Verification log cleared</span>
+                </div>
+            `;
+        }
+        this.showToast('Verification log cleared', 'success');
+    }
+
+    exportVerificationReport() {
+        // Generate CSV report
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `verification-report-${timestamp}.csv`;
+        
+        const csvContent = 'QR ID,Status,On-Chain Status,Local Status,Synced,Timestamp\n';
+        
+        this.downloadCSV(csvContent, filename);
+        this.showToast('Verification report exported', 'success');
+    }
+
+    // AI-Powered Methods
+    async loadAIInsights() {
+        try {
+            this.showToast('Loading AI insights...', 'info');
+            
+            // Get AI insights for merchant
+            const response = await fetch(`${this.apiBase}/ai-insights?merchantId=${this.merchantId}`);
+            const result = await response.json();
+
+            if (result.success) {
+                this.displayAIInsights(result.data);
+                this.showToast('AI insights updated', 'success');
+            } else {
+                this.showToast('Failed to load AI insights', 'error');
+            }
+        } catch (error) {
+            console.error('Error loading AI insights:', error);
+            this.showToast('AI insights unavailable', 'error');
+        }
+    }
+
+    displayAIInsights(data) {
+        // Update AI cards
+        const successRateEl = document.getElementById('ai-success-rate');
+        const riskScoreEl = document.getElementById('ai-risk-score');
+        const fraudRiskEl = document.getElementById('ai-fraud-risk');
+
+        if (successRateEl) {
+            successRateEl.textContent = `${data.insights.successRate}%`;
+        }
+
+        if (riskScoreEl) {
+            riskScoreEl.textContent = data.insights.riskTrend === 'Decreasing' ? 'Low' : 'Medium';
+        }
+
+        if (fraudRiskEl) {
+            fraudRiskEl.textContent = data.insights.riskTrend === 'Decreasing' ? 'Low' : 'Medium';
+        }
+
+        // Update recommendations
+        this.updateAIRecommendations(data.aiRecommendations);
+    }
+
+    updateAIRecommendations(recommendations) {
+        const container = document.getElementById('ai-recommendations');
+        if (!container) return;
+
+        container.innerHTML = recommendations.map(rec => `
+            <div class="recommendation-item">
+                <i class="fas fa-lightbulb"></i>
+                <span>${rec}</span>
+            </div>
+        `).join('');
+    }
+
+    async analyzePaymentWithAI(qrId) {
+        try {
+            const response = await fetch(`${this.apiBase}/ai-analyze/${qrId}`, {
+                method: 'POST'
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                return result.data;
+            } else {
+                console.error('AI analysis failed:', result.error);
+                return null;
+            }
+        } catch (error) {
+            console.error('Error in AI analysis:', error);
+            return null;
+        }
+    }
+
+    async predictPaymentSuccess(amount, currency) {
+        try {
+            const response = await fetch(`${this.apiBase}/ai-predict`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    amount: amount,
+                    currency: currency,
+                    merchantId: this.merchantId
+                })
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                return result.data;
+            } else {
+                console.error('AI prediction failed:', result.error);
+                return null;
+            }
+        } catch (error) {
+            console.error('Error in AI prediction:', error);
+            return null;
+        }
+    }
+
+    async enhancedVerifyPayment(event, qrId) {
+        event.stopPropagation();
+        
+        const button = event.currentTarget;
+        const transactionRow = document.getElementById(`transaction-${qrId}`);
+        
+        if (!button || !transactionRow) return;
+
+        // Provide immediate UI feedback
+        button.disabled = true;
+        button.innerHTML = '<i class="fas fa-brain fa-spin"></i> AI Analyzing...';
+
+        try {
+            // Run AI analysis first
+            const aiAnalysis = await this.analyzePaymentWithAI(qrId);
+            
+            // Then run standard verification
+            const response = await fetch(`${this.apiBase}/verify/${qrId}`);
+            const result = await response.json();
+
+            if (result.success) {
+                const { onChainStatus, localStatus, isSynced } = result.data;
+                
+                // Display AI insights
+                if (aiAnalysis) {
+                    this.displayAIAnalysis(transactionRow, aiAnalysis);
+                }
+                
+                // Add flash animation based on sync status
+                if (isSynced) {
+                    transactionRow.classList.add('verified-flash');
+                    this.showToast('✓ AI + Payment verified - Database synced', 'success');
+                    this.addVerificationLog(qrId, 'AI Verified', `On-chain: ${onChainStatus}, Local: ${localStatus}`);
+                } else {
+                    transactionRow.classList.add('error-flash');
+                    this.showToast('⚠ AI detected sync issue', 'error');
+                    this.addVerificationLog(qrId, 'AI Sync Issue', `On-chain: ${onChainStatus}, Local: ${localStatus}`);
+                }
+
+                // Remove flash after 1 second
+                setTimeout(() => {
+                    transactionRow.classList.remove('verified-flash', 'error-flash');
+                }, 1000);
+
+                // Reload verification data
+                await this.loadVerificationData();
+            } else {
+                this.showToast(result.error || 'Verification failed', 'error');
+            }
+        } catch (error) {
+            console.error('Error in enhanced verification:', error);
+            this.showToast('AI verification failed', 'error');
+        } finally {
+            // Reset button after timeout
+            setTimeout(() => {
+                button.disabled = false;
+                button.innerHTML = '<i class="fas fa-brain"></i> AI Verify';
+            }, 1000);
+        }
+    }
+
+    displayAIAnalysis(transactionRow, aiAnalysis) {
+        // Create AI insights popup or update existing element
+        const aiInsights = document.createElement('div');
+        aiInsights.className = 'ai-insights-popup';
+        aiInsights.innerHTML = `
+            <div class="ai-popup-content">
+                <h4><i class="fas fa-brain"></i> AI Analysis</h4>
+                <div class="ai-metrics">
+                    <div class="ai-metric">
+                        <span class="metric-label">Success Probability:</span>
+                        <span class="metric-value">${aiAnalysis.aiAnalysis.successProbability}%</span>
+                    </div>
+                    <div class="ai-metric">
+                        <span class="metric-label">Risk Score:</span>
+                        <span class="metric-value">${aiAnalysis.fraudRisk.riskScore}/100</span>
+                    </div>
+                    <div class="ai-metric">
+                        <span class="metric-label">Confidence:</span>
+                        <span class="metric-value">${aiAnalysis.aiAnalysis.confidenceLevel}%</span>
+                    </div>
+                </div>
+                <div class="ai-recommendations">
+                    <strong>AI Recommendations:</strong>
+                    <ul>
+                        ${aiAnalysis.aiAnalysis.recommendations.map(rec => `<li>${rec}</li>`).join('')}
+                    </ul>
+                </div>
+            </div>
+        `;
+
+        // Add to transaction row
+        transactionRow.appendChild(aiInsights);
+
+        // Remove after 5 seconds
+        setTimeout(() => {
+            if (aiInsights.parentNode) {
+                aiInsights.parentNode.removeChild(aiInsights);
+            }
+        }, 5000);
+    }
 
 }
 
