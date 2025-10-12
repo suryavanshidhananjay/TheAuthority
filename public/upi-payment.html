@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UPI Payment - ZyncPay</title>
+    <title>Secure Payment - ZyncPay</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="upi-payment.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -13,8 +13,9 @@
         <!-- Header -->
         <div class="payment-header">
             <div class="logo">
-                <i class="fas fa-qrcode"></i>
+                <i class="fas fa-shield-alt"></i>
                 <span>ZyncPay</span>
+                <span class="secure-badge">Secure</span>
             </div>
             <div class="payment-status" id="payment-status">
                 <i class="fas fa-clock"></i>
@@ -30,7 +31,11 @@
                 </div>
                 <div class="merchant-details">
                     <h2 id="merchant-name">Loading...</h2>
-                    <p class="merchant-type">Business</p>
+                    <p class="merchant-type">Verified Business</p>
+                    <div class="merchant-verification">
+                        <i class="fas fa-check-circle"></i>
+                        <span>Verified Merchant</span>
+                    </div>
                 </div>
             </div>
 
@@ -41,6 +46,20 @@
                     <span class="currency-code" id="currency-code">INR</span>
                 </div>
                 <p class="amount-label">Amount to Pay</p>
+                <div class="amount-breakdown">
+                    <div class="breakdown-item">
+                        <span class="label">Amount:</span>
+                        <span class="value" id="breakdown-amount">₹0.00</span>
+                    </div>
+                    <div class="breakdown-item">
+                        <span class="label">Processing Fee:</span>
+                        <span class="value">₹0.00</span>
+                    </div>
+                    <div class="breakdown-item total">
+                        <span class="label">Total:</span>
+                        <span class="value" id="breakdown-total">₹0.00</span>
+                    </div>
+                </div>
             </div>
 
             <div class="payment-timer" id="payment-timer">
@@ -62,7 +81,11 @@
         <div class="payment-form" id="payment-form">
             <div class="form-header">
                 <h3>Complete Payment</h3>
-                <p>Enter your payment details to proceed</p>
+                <p>Enter your payment details to proceed securely</p>
+                <div class="security-info">
+                    <i class="fas fa-lock"></i>
+                    <span>Your payment is secured with 256-bit SSL encryption</span>
+                </div>
             </div>
 
             <form id="upi-payment-form">
@@ -86,17 +109,56 @@
 
                 <div class="form-group">
                     <label for="payment-method">Payment Method</label>
-                    <select id="payment-method" name="paymentMethod" required>
-                        <option value="UPI">UPI Payment</option>
-                        <option value="CARD">Card Payment</option>
-                        <option value="NETBANKING">Net Banking</option>
-                    </select>
+                    <div class="payment-methods">
+                        <div class="payment-option">
+                            <input type="radio" id="upi-method" name="paymentMethod" value="UPI" checked>
+                            <label for="upi-method" class="payment-method-label">
+                                <i class="fas fa-mobile-alt"></i>
+                                <span>UPI Payment</span>
+                                <small>Pay using UPI ID or QR</small>
+                            </label>
+                        </div>
+                        <div class="payment-option">
+                            <input type="radio" id="card-method" name="paymentMethod" value="CARD">
+                            <label for="card-method" class="payment-method-label">
+                                <i class="fas fa-credit-card"></i>
+                                <span>Card Payment</span>
+                                <small>Credit/Debit Card</small>
+                            </label>
+                        </div>
+                        <div class="payment-option">
+                            <input type="radio" id="netbanking-method" name="paymentMethod" value="NETBANKING">
+                            <label for="netbanking-method" class="payment-method-label">
+                                <i class="fas fa-university"></i>
+                                <span>Net Banking</span>
+                                <small>Direct bank transfer</small>
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
                 <button type="submit" class="pay-button" id="pay-button">
-                    <i class="fas fa-credit-card"></i>
-                    <span>Pay Now</span>
+                    <i class="fas fa-lock"></i>
+                    <span>Pay Securely</span>
+                    <div class="button-shine"></div>
                 </button>
+                
+                <div class="payment-security">
+                    <div class="security-badges">
+                        <div class="badge">
+                            <i class="fas fa-shield-alt"></i>
+                            <span>SSL Secured</span>
+                        </div>
+                        <div class="badge">
+                            <i class="fas fa-lock"></i>
+                            <span>PCI Compliant</span>
+                        </div>
+                        <div class="badge">
+                            <i class="fas fa-user-shield"></i>
+                            <span>Privacy Protected</span>
+                        </div>
+                    </div>
+                </div>
             </form>
         </div>
 

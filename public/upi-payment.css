@@ -27,6 +27,16 @@
     font-weight: bold;
 }
 
+.secure-badge {
+    background: rgba(76, 175, 80, 0.9);
+    color: white;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-weight: 500;
+    margin-left: 8px;
+}
+
 .logo i {
     font-size: 28px;
 }
@@ -84,8 +94,21 @@
 }
 
 .merchant-type {
-    margin: 0;
+    margin: 0 0 8px 0;
     color: #666;
+    font-size: 14px;
+}
+
+.merchant-verification {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #4CAF50;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.merchant-verification i {
     font-size: 14px;
 }
 
@@ -123,7 +146,40 @@
 .amount-label {
     color: rgba(255, 255, 255, 0.9);
     font-size: 16px;
-    margin: 0;
+    margin: 0 0 20px 0;
+}
+
+.amount-breakdown {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 16px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.breakdown-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+}
+
+.breakdown-item.total {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    margin-top: 8px;
+    padding-top: 12px;
+    font-weight: 600;
+    font-size: 16px;
+}
+
+.breakdown-item .label {
+    opacity: 0.8;
+}
+
+.breakdown-item .value {
+    font-weight: 500;
 }
 
 /* Payment Timer */
@@ -210,8 +266,25 @@
 }
 
 .form-header p {
-    margin: 0;
+    margin: 0 0 12px 0;
     color: #666;
+    font-size: 14px;
+}
+
+.security-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #4CAF50;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(76, 175, 80, 0.1);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(76, 175, 80, 0.2);
+}
+
+.security-info i {
     font-size: 14px;
 }
 
@@ -234,14 +307,76 @@
     border: 2px solid #e1e5e9;
     border-radius: 8px;
     font-size: 16px;
-    transition: border-color 0.3s ease;
+    transition: all 0.3s ease;
     box-sizing: border-box;
+    background: #fff;
 }
 
 .form-group input:focus,
 .form-group select:focus {
     outline: none;
     border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    transform: translateY(-1px);
+}
+
+.payment-methods {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.payment-option {
+    position: relative;
+}
+
+.payment-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.payment-method-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 2px solid #e1e5e9;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: #fff;
+}
+
+.payment-method-label:hover {
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+}
+
+.payment-option input[type="radio"]:checked + .payment-method-label {
+    border-color: #667eea;
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+}
+
+.payment-method-label i {
+    font-size: 20px;
+    color: #667eea;
+    width: 24px;
+    text-align: center;
+}
+
+.payment-method-label span {
+    font-weight: 600;
+    color: #333;
+    font-size: 16px;
+}
+
+.payment-method-label small {
+    color: #666;
+    font-size: 12px;
+    margin-left: auto;
 }
 
 .pay-button {
@@ -249,27 +384,93 @@
     background: linear-gradient(135deg, #667eea, #764ba2);
     color: white;
     border: none;
-    padding: 16px 24px;
-    border-radius: 8px;
+    padding: 18px 24px;
+    border-radius: 12px;
     font-size: 18px;
     font-weight: 600;
     cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: all 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 20px;
 }
 
 .pay-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(102, 126, 234, 0.4);
+}
+
+.pay-button:active {
+    transform: translateY(-1px);
 }
 
 .pay-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
     transform: none;
+}
+
+.button-shine {
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s;
+}
+
+.pay-button:hover .button-shine {
+    left: 100%;
+}
+
+.payment-security {
+    text-align: center;
+    margin-top: 20px;
+}
+
+.security-badges {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #4CAF50;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(76, 175, 80, 0.1);
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1px solid rgba(76, 175, 80, 0.2);
+}
+
+.badge i {
+    font-size: 14px;
+}
+
+/* Field Error Styling */
+.field-error {
+    color: #ff6b6b;
+    font-size: 12px;
+    margin-top: 4px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.field-error::before {
+    content: '⚠';
+    font-size: 14px;
 }
 
 /* Payment Success */

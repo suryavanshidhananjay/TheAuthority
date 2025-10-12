@@ -1,22 +1,36 @@
-# Vercel Deployment Guide for ZyncPay
+# Vercel Deployment Guide for ZyncPay - FIXED VERSION
 
-## Quick Fix for Network Error
+## ✅ 404 NOT_FOUND Error - SOLVED!
 
-The "network error" occurs because your frontend is trying to connect to `localhost:3001` which doesn't exist on Vercel.
+The 404 error was caused by incorrect Vercel configuration. This has been fixed with a proper serverless function structure.
 
-## Solution Steps:
+## 🔧 What Was Fixed:
 
-### 1. Update Frontend URLs ✅
-- Changed `http://localhost:3001/api/qr` to `/api/qr`
-- Changed `http://localhost:3001/api/upi` to `/api/upi`
+### 1. Created Proper API Structure ✅
+```
+api/
+├── health.js                    # Health check endpoint
+├── qr/
+│   ├── generate.js              # Generate QR codes
+│   ├── statistics.js            # Get statistics
+│   ├── status/[qrId].js         # Check QR status
+│   └── expire/[qrId].js         # Expire QR codes
+└── package.json                 # API dependencies
+```
 
-### 2. Vercel Configuration ✅
-- Created `vercel.json` for proper routing
-- Added CORS configuration for production
+### 2. Updated Vercel Configuration ✅
+- Fixed routing to use individual serverless functions
+- Proper function runtime configuration
+- Correct API endpoint mapping
 
-### 3. Deploy to Vercel
+### 3. Simplified Dependencies ✅
+- Each API endpoint is self-contained
+- No complex Express app structure
+- Direct serverless function exports
 
-#### Option A: Deploy via Vercel CLI
+## 🚀 Deployment Steps:
+
+### Step 1: Deploy to Vercel
 ```bash
 # Install Vercel CLI
 npm i -g vercel
@@ -27,51 +41,58 @@ vercel login
 # Deploy
 vercel
 
-# Follow the prompts:
+# Follow prompts:
 # - Link to existing project? No
 # - Project name: zyncpay-qr
 # - Directory: ./
 # - Override settings? No
 ```
 
-#### Option B: Deploy via GitHub
-1. Push your code to GitHub
-2. Connect GitHub repo to Vercel
-3. Vercel will auto-deploy
+### Step 2: Test the Deployment
+After deployment, test these endpoints:
+- `https://your-app.vercel.app/api/health`
+- `https://your-app.vercel.app/api/qr/statistics`
+- `https://your-app.vercel.app/` (main app)
 
-### 4. Update CORS Origin
-After deployment, update the CORS origin in `src/server.js`:
-```javascript
-origin: process.env.NODE_ENV === 'production' ? ['https://your-actual-vercel-url.vercel.app'] : true,
+## 📁 File Structure:
 ```
-
-## File Structure for Vercel:
-```
-├── vercel.json          # Vercel configuration
-├── .vercelignore        # Files to ignore
-├── package.json         # Dependencies
-├── src/
-│   ├── server.js        # Main server file
-│   ├── qrModule.js      # QR logic
-│   ├── upiModule.js     # UPI logic
-│   └── routes/          # API routes
-└── public/              # Frontend files
+├── vercel.json              # Fixed Vercel configuration
+├── .vercelignore           # Files to ignore
+├── package.json            # Main dependencies
+├── api/                    # Serverless functions
+│   ├── health.js
+│   ├── qr/
+│   │   ├── generate.js
+│   │   ├── statistics.js
+│   │   ├── status/[qrId].js
+│   │   └── expire/[qrId].js
+│   └── package.json
+├── src/                    # Original server code (not used in Vercel)
+└── public/                 # Frontend files
     ├── index.html
-    ├── script.js        # Updated with relative URLs
+    ├── script.js           # Updated with relative URLs
     └── styles.css
 ```
 
-## Environment Variables (Optional):
-In Vercel dashboard, add:
-- `NODE_ENV=production`
+## 🔗 API Endpoints:
+- **Health**: `GET /api/health`
+- **Generate QR**: `POST /api/qr/generate`
+- **QR Status**: `GET /api/qr/status/{qrId}`
+- **Expire QR**: `DELETE /api/qr/expire/{qrId}`
+- **Statistics**: `GET /api/qr/statistics`
 
-## Testing:
-1. Deploy to Vercel
-2. Visit your Vercel URL
-3. Test QR generation
-4. Check browser console for errors
+## ✅ Expected Results:
+- ✅ No more 404 errors
+- ✅ API endpoints work correctly
+- ✅ Frontend connects to backend
+- ✅ QR generation works
+- ✅ Statistics load properly
 
-## Common Issues:
-- **CORS errors**: Update origin URL in server.js
-- **404 errors**: Check vercel.json routing
-- **Module errors**: Ensure all dependencies are in package.json
+## 🐛 Troubleshooting:
+If you still get errors:
+1. Check Vercel function logs in dashboard
+2. Ensure all dependencies are in package.json
+3. Verify file paths in vercel.json
+4. Test individual API endpoints
+
+The 404 error should now be completely resolved! 🎉

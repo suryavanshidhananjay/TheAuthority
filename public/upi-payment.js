@@ -84,12 +84,19 @@ class UPIPaymentApp {
             'USD': '$',
             'EUR': '€'
         };
-        document.querySelector('.currency-symbol').textContent = 
-            currencySymbols[this.paymentData.currency] || '₹';
+        const symbol = currencySymbols[this.paymentData.currency] || '₹';
+        document.querySelector('.currency-symbol').textContent = symbol;
+        
+        // Update amount breakdown
+        document.getElementById('breakdown-amount').textContent = `${symbol}${this.paymentData.amount.toFixed(2)}`;
+        document.getElementById('breakdown-total').textContent = `${symbol}${this.paymentData.amount.toFixed(2)}`;
         
         // Update time remaining
         this.timeRemaining = Math.max(0, Math.floor(this.paymentData.timeRemaining / 1000));
         this.updateTimer();
+        
+        // Add loading animation
+        this.animateAmountDisplay();
     }
 
     /**
@@ -229,11 +236,22 @@ class UPIPaymentApp {
             await this.processPayment();
         });
         
+        // Add payment method change handler
+        const paymentMethods = document.querySelectorAll('input[name="paymentMethod"]');
+        paymentMethods.forEach(method => {
+            method.addEventListener('change', (e) => {
+                this.updatePaymentMethodUI(e.target.value);
+            });
+        });
+        
         // Disable form if payment is processing
         payButton.addEventListener('click', () => {
             if (payButton.disabled) return;
             payButton.disabled = true;
         });
+        
+        // Add form validation
+        this.setupFormValidation();
     }
 
     /**
@@ -292,11 +310,11 @@ class UPIPaymentApp {
         if (show) {
             overlay.style.display = 'flex';
             payButton.disabled = true;
-            payButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Processing...</span>';
+            payButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Processing...</span><div class="button-shine"></div>';
         } else {
             overlay.style.display = 'none';
             payButton.disabled = false;
-            payButton.innerHTML = '<i class="fas fa-credit-card"></i><span>Pay Now</span>';
+            payButton.innerHTML = '<i class="fas fa-lock"></i><span>Pay Securely</span><div class="button-shine"></div>';
         }
     }
 
@@ -369,6 +387,128 @@ Processed At: ${receiptData.processedAt}
      */
     retryPayment() {
         window.location.reload();
+    }
+    
+    /**
+     * Animate amount display
+     */
+    animateAmountDisplay() {
+        const amountElement = document.getElementById('payment-amount');
+        const originalAmount = amountElement.textContent;
+        
+        // Reset to 0 and animate to target
+        amountElement.textContent = '0.00';
+        
+        const targetAmount = parseFloat(originalAmount);
+        const duration = 1000; // 1 second
+        const steps = 60;
+        const stepAmount = targetAmount / steps;
+        let currentStep = 0;
+        
+        const animation = setInterval(() => {
+            currentStep++;
+            const currentAmount = stepAmount * currentStep;
+            amountElement.textContent = currentAmount.toFixed(2);
+            
+            if (currentStep >= steps) {
+                clearInterval(animation);
+                amountElement.textContent = originalAmount;
+            }
+        }, duration / steps);
+    }
+    
+    /**
+     * Update payment method UI
+     */
+    updatePaymentMethodUI(method) {
+        const payButton = document.getElementById('pay-button');
+        const icons = {
+            'UPI': 'fas fa-mobile-alt',
+            'CARD': 'fas fa-credit-card',
+            'NETBANKING': 'fas fa-university'
+        };
+        
+        const icon = icons[method] || 'fas fa-lock';
+        payButton.innerHTML = `<i class="${icon}"></i><span>Pay Securely</span><div class="button-shine"></div>`;
+    }
+    
+    /**
+     * Setup form validation
+     */
+    setupFormValidation() {
+        const form = document.getElementById('upi-payment-form');
+        const inputs = form.querySelectorAll('input[required]');
+        
+        inputs.forEach(input => {
+            input.addEventListener('blur', () => {
+                this.validateField(input);
+            });
+            
+            input.addEventListener('input', () => {
+                this.clearFieldError(input);
+            });
+        });
+    }
+    
+    /**
+     * Validate individual field
+     */
+    validateField(field) {
+        const value = field.value.trim();
+        let isValid = true;
+        let errorMessage = '';
+        
+        if (!value) {
+            isValid = false;
+            errorMessage = 'This field is required';
+        } else if (field.type === 'email' && value) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(value)) {
+                isValid = false;
+                errorMessage = 'Please enter a valid email address';
+            }
+        } else if (field.type === 'tel') {
+            const phoneRegex = /^[0-9]{10}$/;
+            if (!phoneRegex.test(value.replace(/[^0-9]/g, ''))) {
+                isValid = false;
+                errorMessage = 'Please enter a valid 10-digit phone number';
+            }
+        }
+        
+        if (!isValid) {
+            this.showFieldError(field, errorMessage);
+        } else {
+            this.clearFieldError(field);
+        }
+        
+        return isValid;
+    }
+    
+    /**
+     * Show field error
+     */
+    showFieldError(field, message) {
+        this.clearFieldError(field);
+        
+        field.style.borderColor = '#ff6b6b';
+        
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'field-error';
+        errorDiv.textContent = message;
+        
+        field.parentNode.appendChild(errorDiv);
+    }
+    
+    /**
+     * Clear field error
+     */
+    clearFieldError(field) {
+        field.style.borderColor = '#e1e5e9';
+        
+        const existingError = field.parentNode.querySelector('.field-error');
+        if (existingError) {
+            existingError.remove();
+        }
     }
 }
 

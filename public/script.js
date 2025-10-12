@@ -17,6 +17,7 @@ class SolPayQRApp {
         this.upiApiBase = '/api/upi'; // UPI API base
         this.currentUPISession = null; // Current UPI payment session
         this.upiTimer = null; // UPI payment timer
+        this.verificationLogs = []; // Store verification logs for CSV export
         this.initializeApp();
         this.initializeRecipientAddress();
     }
@@ -143,6 +144,14 @@ class SolPayQRApp {
             this.clearVerificationLog();
         });
 
+        document.getElementById('export-verification-csv')?.addEventListener('click', () => {
+            this.exportVerificationLogsToCSV();
+        });
+
+        document.getElementById('export-verification-backend')?.addEventListener('click', () => {
+            this.exportVerificationLogsFromBackend();
+        });
+
         // UPI Payment event listeners will be attached when the UPI tab is shown
 
         // AI Chat buttons
@@ -198,7 +207,7 @@ class SolPayQRApp {
     }
 
     updatePaymentLink() {
-        const baseUrl = 'https://fabulous-youtiao-66df02.netlify.app/';
+        const baseUrl = 'https://zynepay-upi.vercel.app/';
         const currencyParam = `?currency=${this.selectedCurrency}`;
         const paymentLink = baseUrl + currencyParam;
         document.getElementById('payment-link').value = paymentLink;
@@ -206,7 +215,7 @@ class SolPayQRApp {
     }
 
     createEnhancedPaymentUrl(amount, currency, recipientAddress) {
-        const baseUrl = 'https://fabulous-youtiao-66df02.netlify.app/';
+        const baseUrl = 'https://zynepay-upi.vercel.app/';
         const params = new URLSearchParams({
             amount: amount,
             currency: currency,
@@ -962,27 +971,23 @@ class SolPayQRApp {
             return;
         }
 
-        // Get the current QR data to build the payment URL
-        const recipientAddress = document.getElementById('recipient-address').value;
-        const amount = document.getElementById('amount').value;
-        const currency = this.selectedCurrency;
-        
-        // Create payment URL with QR parameters
-        const paymentUrl = `https://fabulous-youtiao-66df02.netlify.app/?` + new URLSearchParams({
-            qrId: this.currentQRId,
-            merchantId: this.merchantId,
-            amount: amount,
-            currency: currency,
-            recipientAddress: recipientAddress,
-            merchantName: 'ZyncPay Merchant'
-        }).toString();
+        // Create payment approval page URL with QR ID
+        const paymentUrl = `payment-approval.html?qrId=${this.currentQRId}`;
 
-        console.log('Opening payment page:', paymentUrl);
+        console.log('Opening payment approval page:', paymentUrl);
         
         // Open in new tab
-        window.open(paymentUrl, '_blank');
+        window.open(paymentUrl, '_blank', 'width=1000,height=800');
         
-        this.showToast('Payment page opened in new tab', 'success');
+        this.showToast('Payment approval page opened in new tab', 'success');
+    }
+
+    generateUUID() {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            const r = Math.random() * 16 | 0;
+            const v = c == 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
     }
 
     updateTransactionWithDeletionTime(qrId, deletionTime) {
@@ -1139,8 +1144,158 @@ class SolPayQRApp {
 
     // Transaction Management
     addTransaction(transaction) {
-        this.transactionHistory.unshift(transaction);
+        // Enhance transaction with additional metadata
+        const enhancedTransaction = {
+            ...transaction,
+            // Add detailed timestamps
+            createdAt: transaction.createdAt || new Date().toISOString(),
+            createdAtFormatted: new Date(transaction.createdAt || Date.now()).toLocaleString(),
+            createdAtDate: new Date(transaction.createdAt || Date.now()).toLocaleDateString(),
+            createdAtTime: new Date(transaction.createdAt || Date.now()).toLocaleTimeString(),
+            
+            // Add processing metadata
+            processingTime: transaction.processingTime || null,
+            processingTimeFormatted: transaction.processingTime ? 
+                new Date(transaction.processingTime).toLocaleString() : null,
+            
+            // Add deletion metadata
+            deletionTime: transaction.deletionTime || null,
+            deletionTimeFormatted: transaction.deletionTime ? 
+                new Date(transaction.deletionTime).toLocaleString() : null,
+            
+            // Add expiration metadata
+            expiresAt: transaction.expiresAt || null,
+            expiresAtFormatted: transaction.expiresAt ? 
+                new Date(transaction.expiresAt).toLocaleString() : null,
+            
+            // Add duration calculations
+            duration: transaction.deletionTime ? 
+                new Date(transaction.deletionTime) - new Date(transaction.createdAt) : null,
+            durationFormatted: transaction.deletionTime ? 
+                this.formatDuration(new Date(transaction.deletionTime) - new Date(transaction.createdAt)) : null,
+            
+            // Add status metadata
+            statusReason: transaction.statusReason || this.getStatusReason(transaction.status),
+            statusCategory: this.getStatusCategory(transaction.status),
+            
+            // Add QR code metadata
+            qrIdShort: transaction.qrId ? transaction.qrId.substring(0, 8) + '...' : 'N/A',
+            qrIdFull: transaction.qrId || 'N/A',
+            
+            // Add merchant metadata
+            merchantName: transaction.merchantName || 'ZyncPay Merchant',
+            merchantId: transaction.merchantId || 'unknown',
+            
+            // Add payment metadata
+            paymentMethod: transaction.paymentMethod || 'QR_CODE',
+            paymentLink: transaction.paymentLink || 'N/A',
+            
+            // Add verification metadata
+            verificationStatus: transaction.verificationStatus || 'NOT_VERIFIED',
+            verificationTime: transaction.verificationTime || null,
+            verificationTimeFormatted: transaction.verificationTime ? 
+                new Date(transaction.verificationTime).toLocaleString() : null,
+            
+            // Add approval metadata
+            approvalStatus: transaction.approvalStatus || 'PENDING',
+            approvalTime: transaction.approvalTime || null,
+            approvalTimeFormatted: transaction.approvalTime ? 
+                new Date(transaction.approvalTime).toLocaleString() : null,
+            approvedBy: transaction.approvedBy || 'SYSTEM',
+            
+            // Add technical metadata
+            sessionId: transaction.sessionId || 'N/A',
+            transactionId: transaction.transactionId || transaction.qrId || 'N/A',
+            clientIP: transaction.clientIP || 'N/A',
+            userAgent: transaction.userAgent || 'N/A',
+            
+            // Add financial metadata
+            amountFormatted: `${transaction.currency} ${transaction.amount.toFixed(2)}`,
+            amountInUSD: this.convertToUSD(transaction.amount, transaction.currency),
+            amountInEUR: this.convertToEUR(transaction.amount, transaction.currency),
+            amountInINR: this.convertToINR(transaction.amount, transaction.currency),
+            
+            // Add risk metadata
+            riskScore: transaction.riskScore || 0,
+            riskLevel: this.getRiskLevel(transaction.riskScore || 0),
+            fraudIndicators: transaction.fraudIndicators || [],
+            
+            // Add location metadata
+            location: transaction.location || 'Unknown',
+            country: transaction.country || 'Unknown',
+            region: transaction.region || 'Unknown',
+            
+            // Add device metadata
+            deviceType: transaction.deviceType || 'Unknown',
+            browser: transaction.browser || 'Unknown',
+            os: transaction.os || 'Unknown'
+        };
+        
+        this.transactionHistory.unshift(enhancedTransaction);
         this.updateTransactionTable();
+    }
+
+    // Helper methods for enhanced transaction data
+    formatDuration(milliseconds) {
+        const seconds = Math.floor(milliseconds / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const hours = Math.floor(minutes / 60);
+        const days = Math.floor(hours / 24);
+        
+        if (days > 0) return `${days}d ${hours % 24}h ${minutes % 60}m`;
+        if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+        if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+        return `${seconds}s`;
+    }
+
+    getStatusReason(status) {
+        const reasons = {
+            'ACTIVE': 'Transaction is active and awaiting payment',
+            'COMPLETED': 'Payment has been successfully processed',
+            'EXPIRED': 'Transaction has expired due to timeout',
+            'CANCELLED': 'Transaction was cancelled by user',
+            'FAILED': 'Payment processing failed',
+            'DELETED': 'Transaction was manually deleted',
+            'PENDING': 'Transaction is pending approval',
+            'REJECTED': 'Transaction was rejected'
+        };
+        return reasons[status] || 'Unknown status';
+    }
+
+    getStatusCategory(status) {
+        const categories = {
+            'ACTIVE': 'IN_PROGRESS',
+            'COMPLETED': 'SUCCESS',
+            'EXPIRED': 'EXPIRED',
+            'CANCELLED': 'CANCELLED',
+            'FAILED': 'FAILED',
+            'DELETED': 'DELETED',
+            'PENDING': 'PENDING',
+            'REJECTED': 'REJECTED'
+        };
+        return categories[status] || 'UNKNOWN';
+    }
+
+    getRiskLevel(riskScore) {
+        if (riskScore >= 80) return 'HIGH';
+        if (riskScore >= 50) return 'MEDIUM';
+        if (riskScore >= 20) return 'LOW';
+        return 'VERY_LOW';
+    }
+
+    convertToUSD(amount, currency) {
+        const rates = { 'USD': 1, 'EUR': 1.1, 'INR': 0.012 };
+        return (amount * (rates[currency] || 1)).toFixed(2);
+    }
+
+    convertToEUR(amount, currency) {
+        const rates = { 'USD': 0.91, 'EUR': 1, 'INR': 0.011 };
+        return (amount * (rates[currency] || 1)).toFixed(2);
+    }
+
+    convertToINR(amount, currency) {
+        const rates = { 'USD': 83.5, 'EUR': 91.2, 'INR': 1 };
+        return (amount * (rates[currency] || 1)).toFixed(2);
     }
 
     updateTransactionTable() {
@@ -1174,9 +1329,169 @@ class SolPayQRApp {
             return;
         }
 
-        const csvContent = this.generateTransactionsCSV();
-        this.downloadCSV(csvContent, 'zyncpay-transactions.csv');
-        this.showToast('Transactions exported successfully!', 'success');
+        // Create comprehensive CSV content with all available fields
+        const headers = [
+            // Basic Transaction Info
+            'Transaction ID',
+            'QR ID (Full)',
+            'QR ID (Short)',
+            'Session ID',
+            
+            // Timestamps
+            'Created At (ISO)',
+            'Created At (Formatted)',
+            'Created Date',
+            'Created Time',
+            'Expires At (ISO)',
+            'Expires At (Formatted)',
+            'Processing Time (ISO)',
+            'Processing Time (Formatted)',
+            'Deletion Time (ISO)',
+            'Deletion Time (Formatted)',
+            'Verification Time (ISO)',
+            'Verification Time (Formatted)',
+            'Approval Time (ISO)',
+            'Approval Time (Formatted)',
+            
+            // Duration & Timing
+            'Duration (ms)',
+            'Duration (Formatted)',
+            
+            // Financial Information
+            'Amount',
+            'Currency',
+            'Amount Formatted',
+            'Amount (USD)',
+            'Amount (EUR)',
+            'Amount (INR)',
+            
+            // Status Information
+            'Status',
+            'Status Reason',
+            'Status Category',
+            'Verification Status',
+            'Approval Status',
+            'Approved By',
+            
+            // Merchant Information
+            'Merchant ID',
+            'Merchant Name',
+            
+            // Payment Information
+            'Payment Method',
+            'Payment Link',
+            'Recipient Address',
+            
+            // Risk & Security
+            'Risk Score',
+            'Risk Level',
+            'Fraud Indicators',
+            
+            // Location Information
+            'Location',
+            'Country',
+            'Region',
+            
+            // Technical Information
+            'Client IP',
+            'User Agent',
+            'Device Type',
+            'Browser',
+            'Operating System'
+        ];
+
+        const csvContent = [
+            headers.join(','),
+            ...this.transactionHistory.map(transaction => [
+                // Basic Transaction Info
+                `"${transaction.transactionId}"`,
+                `"${transaction.qrIdFull}"`,
+                `"${transaction.qrIdShort}"`,
+                `"${transaction.sessionId}"`,
+                
+                // Timestamps
+                `"${transaction.createdAt}"`,
+                `"${transaction.createdAtFormatted}"`,
+                `"${transaction.createdAtDate}"`,
+                `"${transaction.createdAtTime}"`,
+                `"${transaction.expiresAt || 'N/A'}"`,
+                `"${transaction.expiresAtFormatted || 'N/A'}"`,
+                `"${transaction.processingTime || 'N/A'}"`,
+                `"${transaction.processingTimeFormatted || 'N/A'}"`,
+                `"${transaction.deletionTime || 'N/A'}"`,
+                `"${transaction.deletionTimeFormatted || 'N/A'}"`,
+                `"${transaction.verificationTime || 'N/A'}"`,
+                `"${transaction.verificationTimeFormatted || 'N/A'}"`,
+                `"${transaction.approvalTime || 'N/A'}"`,
+                `"${transaction.approvalTimeFormatted || 'N/A'}"`,
+                
+                // Duration & Timing
+                `"${transaction.duration || 'N/A'}"`,
+                `"${transaction.durationFormatted || 'N/A'}"`,
+                
+                // Financial Information
+                `"${transaction.amount}"`,
+                `"${transaction.currency}"`,
+                `"${transaction.amountFormatted}"`,
+                `"${transaction.amountInUSD}"`,
+                `"${transaction.amountInEUR}"`,
+                `"${transaction.amountInINR}"`,
+                
+                // Status Information
+                `"${transaction.status}"`,
+                `"${transaction.statusReason}"`,
+                `"${transaction.statusCategory}"`,
+                `"${transaction.verificationStatus}"`,
+                `"${transaction.approvalStatus}"`,
+                `"${transaction.approvedBy}"`,
+                
+                // Merchant Information
+                `"${transaction.merchantId}"`,
+                `"${transaction.merchantName}"`,
+                
+                // Payment Information
+                `"${transaction.paymentMethod}"`,
+                `"${transaction.paymentLink}"`,
+                `"${transaction.recipientAddress || 'N/A'}"`,
+                
+                // Risk & Security
+                `"${transaction.riskScore}"`,
+                `"${transaction.riskLevel}"`,
+                `"${transaction.fraudIndicators.join('; ')}"`,
+                
+                // Location Information
+                `"${transaction.location}"`,
+                `"${transaction.country}"`,
+                `"${transaction.region}"`,
+                
+                // Technical Information
+                `"${transaction.clientIP}"`,
+                `"${transaction.userAgent}"`,
+                `"${transaction.deviceType}"`,
+                `"${transaction.browser}"`,
+                `"${transaction.os}"`
+            ].join(','))
+        ].join('\n');
+
+        // Create and download file
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `transaction-history-detailed-${timestamp}.csv`;
+        
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        
+        if (link.download !== undefined) {
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        this.showToast(`Exported ${this.transactionHistory.length} detailed transactions to CSV`, 'success');
     }
 
     exportAllDataCSV() {
@@ -1394,11 +1709,15 @@ class SolPayQRApp {
         const logContent = document.getElementById('verification-log-content');
         if (!logContent) return;
 
-        const timestamp = new Date().toLocaleTimeString();
+        const timestamp = new Date();
+        const timeString = timestamp.toLocaleTimeString();
+        const dateString = timestamp.toLocaleDateString();
+        
+        // Create log entry for display
         const logEntry = document.createElement('div');
         logEntry.className = 'log-entry';
         logEntry.innerHTML = `
-            <span class="log-time">${timestamp}</span>
+            <span class="log-time">${timeString}</span>
             <span class="log-message">
                 <strong>${qrId.substring(0, 8)}...</strong> - ${status}: ${details}
             </span>
@@ -1406,10 +1725,40 @@ class SolPayQRApp {
 
         logContent.insertBefore(logEntry, logContent.firstChild);
 
-        // Keep only last 50 entries
+        // Store log data for CSV export
+        const logData = {
+            timestamp: timestamp.toISOString(),
+            date: dateString,
+            time: timeString,
+            qrId: qrId,
+            qrIdShort: qrId.substring(0, 8) + '...',
+            status: status,
+            details: details,
+            onChainStatus: this.extractOnChainStatus(details),
+            localStatus: this.extractLocalStatus(details)
+        };
+        
+        this.verificationLogs.unshift(logData); // Add to beginning
+
+        // Keep only last 100 entries in memory
+        if (this.verificationLogs.length > 100) {
+            this.verificationLogs = this.verificationLogs.slice(0, 100);
+        }
+
+        // Keep only last 50 entries in DOM
         while (logContent.children.length > 50) {
             logContent.removeChild(logContent.lastChild);
         }
+    }
+
+    extractOnChainStatus(details) {
+        const match = details.match(/On-chain:\s*([^,]+)/);
+        return match ? match[1].trim() : 'Unknown';
+    }
+
+    extractLocalStatus(details) {
+        const match = details.match(/Local:\s*([^,]+)/);
+        return match ? match[1].trim() : 'Unknown';
     }
 
     clearVerificationLog() {
@@ -1422,7 +1771,99 @@ class SolPayQRApp {
                 </div>
             `;
         }
+        
+        // Clear stored logs for CSV export
+        this.verificationLogs = [];
+        
         this.showToast('Verification log cleared', 'success');
+    }
+
+    exportVerificationLogsToCSV() {
+        if (this.verificationLogs.length === 0) {
+            this.showToast('No verification logs to export', 'warning');
+            return;
+        }
+
+        // Create CSV content
+        const headers = [
+            'Timestamp',
+            'Date',
+            'Time',
+            'QR ID',
+            'QR ID (Short)',
+            'Status',
+            'On-Chain Status',
+            'Local Status',
+            'Details'
+        ];
+
+        const csvContent = [
+            headers.join(','),
+            ...this.verificationLogs.map(log => [
+                `"${log.timestamp}"`,
+                `"${log.date}"`,
+                `"${log.time}"`,
+                `"${log.qrId}"`,
+                `"${log.qrIdShort}"`,
+                `"${log.status}"`,
+                `"${log.onChainStatus}"`,
+                `"${log.localStatus}"`,
+                `"${log.details.replace(/"/g, '""')}"` // Escape quotes in details
+            ].join(','))
+        ].join('\n');
+
+        // Create and download file
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `verification-logs-${timestamp}.csv`;
+        
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        
+        if (link.download !== undefined) {
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        this.showToast(`Exported ${this.verificationLogs.length} verification logs to CSV`, 'success');
+    }
+
+    async exportVerificationLogsFromBackend() {
+        try {
+            const response = await fetch('/api/qr/verification-logs/csv');
+            
+            if (!response.ok) {
+                throw new Error('Failed to fetch verification logs from backend');
+            }
+            
+            const csvContent = await response.text();
+            const timestamp = new Date().toISOString().split('T')[0];
+            const filename = `verification-logs-backend-${timestamp}.csv`;
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+            
+            this.showToast('Exported verification logs from backend to CSV', 'success');
+        } catch (error) {
+            console.error('Error exporting verification logs from backend:', error);
+            this.showToast('Failed to export verification logs from backend', 'error');
+        }
     }
 
     exportVerificationReport() {
@@ -2230,29 +2671,212 @@ Try asking me about specific scenarios like:
     }
 
     downloadUPITransactionsCSV(transactions) {
+        if (transactions.length === 0) {
+            this.showToast('No UPI transactions to export', 'warning');
+            return;
+        }
+
+        // Create comprehensive UPI transaction CSV
+        const headers = [
+            // Basic Transaction Info
+            'Transaction ID',
+            'Session ID',
+            'Payment Reference',
+            'UTR Number',
+            
+            // Timestamps
+            'Created At (ISO)',
+            'Created At (Formatted)',
+            'Created Date',
+            'Created Time',
+            'Expires At (ISO)',
+            'Expires At (Formatted)',
+            'Processed At (ISO)',
+            'Processed At (Formatted)',
+            'Updated At (ISO)',
+            'Updated At (Formatted)',
+            
+            // Duration & Timing
+            'Duration (ms)',
+            'Duration (Formatted)',
+            'Processing Time (ms)',
+            'Processing Time (Formatted)',
+            
+            // Financial Information
+            'Amount',
+            'Currency',
+            'Amount Formatted',
+            'Amount (USD)',
+            'Amount (EUR)',
+            'Amount (INR)',
+            'Processing Fee',
+            'Net Amount',
+            
+            // Status Information
+            'Status',
+            'Status Reason',
+            'Status Category',
+            'Payment Status',
+            'Verification Status',
+            
+            // Merchant Information
+            'Merchant ID',
+            'Merchant Name',
+            'Merchant UPI ID',
+            'Business Type',
+            
+            // Customer Information
+            'Customer Name',
+            'Customer Phone',
+            'Customer Email',
+            'Customer UPI ID',
+            
+            // Payment Information
+            'Payment Method',
+            'Payment Gateway',
+            'Payment Link',
+            'UPI Payment URL',
+            
+            // Risk & Security
+            'Risk Score',
+            'Risk Level',
+            'Fraud Indicators',
+            'Security Checks',
+            
+            // Location Information
+            'Customer Location',
+            'Customer Country',
+            'Customer Region',
+            'Merchant Location',
+            
+            // Technical Information
+            'Device Type',
+            'Browser',
+            'Operating System',
+            'App Version',
+            'SDK Version',
+            
+            // Additional Metadata
+            'Transaction Type',
+            'Payment Category',
+            'Refund Status',
+            'Refund Amount',
+            'Refund Reason',
+            'Notes',
+            'Tags'
+        ];
+
         const csvContent = [
-            ['Transaction ID', 'Amount', 'Currency', 'Status', 'Created At', 'Merchant Name'],
-            ...transactions.map(t => [
-                t.transactionId,
-                t.amount,
-                t.currency,
-                t.status,
-                new Date(t.createdAt).toLocaleString(),
-                t.merchantName || 'N/A'
-            ])
-        ].map(row => row.join(',')).join('\n');
+            headers.join(','),
+            ...transactions.map(transaction => [
+                // Basic Transaction Info
+                `"${transaction.transactionId || transaction.sessionId}"`,
+                `"${transaction.sessionId}"`,
+                `"${transaction.paymentDetails?.paymentRef || 'N/A'}"`,
+                `"${transaction.paymentDetails?.utrNumber || 'N/A'}"`,
+                
+                // Timestamps
+                `"${transaction.createdAt}"`,
+                `"${new Date(transaction.createdAt).toLocaleString()}"`,
+                `"${new Date(transaction.createdAt).toLocaleDateString()}"`,
+                `"${new Date(transaction.createdAt).toLocaleTimeString()}"`,
+                `"${transaction.expiresAt || 'N/A'}"`,
+                `"${transaction.expiresAt ? new Date(transaction.expiresAt).toLocaleString() : 'N/A'}"`,
+                `"${transaction.processedAt || 'N/A'}"`,
+                `"${transaction.processedAt ? new Date(transaction.processedAt).toLocaleString() : 'N/A'}"`,
+                `"${transaction.updatedAt || 'N/A'}"`,
+                `"${transaction.updatedAt ? new Date(transaction.updatedAt).toLocaleString() : 'N/A'}"`,
+                
+                // Duration & Timing
+                `"${transaction.processedAt ? new Date(transaction.processedAt) - new Date(transaction.createdAt) : 'N/A'}"`,
+                `"${transaction.processedAt ? this.formatDuration(new Date(transaction.processedAt) - new Date(transaction.createdAt)) : 'N/A'}"`,
+                `"${transaction.processingTime || 'N/A'}"`,
+                `"${transaction.processingTime ? this.formatDuration(transaction.processingTime) : 'N/A'}"`,
+                
+                // Financial Information
+                `"${transaction.amount}"`,
+                `"${transaction.currency}"`,
+                `"${transaction.currency} ${transaction.amount.toFixed(2)}"`,
+                `"${this.convertToUSD(transaction.amount, transaction.currency)}"`,
+                `"${this.convertToEUR(transaction.amount, transaction.currency)}"`,
+                `"${this.convertToINR(transaction.amount, transaction.currency)}"`,
+                `"${transaction.processingFee || 0}"`,
+                `"${transaction.netAmount || transaction.amount}"`,
+                
+                // Status Information
+                `"${transaction.status}"`,
+                `"${this.getStatusReason(transaction.status)}"`,
+                `"${this.getStatusCategory(transaction.status)}"`,
+                `"${transaction.paymentStatus || transaction.status}"`,
+                `"${transaction.verificationStatus || 'NOT_VERIFIED'}"`,
+                
+                // Merchant Information
+                `"${transaction.merchantId}"`,
+                `"${transaction.merchantName}"`,
+                `"${transaction.merchantUPIId || 'N/A'}"`,
+                `"${transaction.businessType || 'N/A'}"`,
+                
+                // Customer Information
+                `"${transaction.customerInfo?.name || 'N/A'}"`,
+                `"${transaction.customerInfo?.phone || 'N/A'}"`,
+                `"${transaction.customerInfo?.email || 'N/A'}"`,
+                `"${transaction.customerInfo?.upiId || 'N/A'}"`,
+                
+                // Payment Information
+                `"${transaction.paymentMethod || 'UPI'}"`,
+                `"${transaction.paymentGateway || 'ZyncPay'}"`,
+                `"${transaction.paymentLink || 'N/A'}"`,
+                `"${transaction.upiPaymentUrl || 'N/A'}"`,
+                
+                // Risk & Security
+                `"${transaction.riskScore || 0}"`,
+                `"${this.getRiskLevel(transaction.riskScore || 0)}"`,
+                `"${transaction.fraudIndicators?.join('; ') || 'N/A'}"`,
+                `"${transaction.securityChecks?.join('; ') || 'N/A'}"`,
+                
+                // Location Information
+                `"${transaction.customerLocation || 'Unknown'}"`,
+                `"${transaction.customerCountry || 'Unknown'}"`,
+                `"${transaction.customerRegion || 'Unknown'}"`,
+                `"${transaction.merchantLocation || 'Unknown'}"`,
+                
+                // Technical Information
+                `"${transaction.deviceType || 'Unknown'}"`,
+                `"${transaction.browser || 'Unknown'}"`,
+                `"${transaction.os || 'Unknown'}"`,
+                `"${transaction.appVersion || 'N/A'}"`,
+                `"${transaction.sdkVersion || 'N/A'}"`,
+                
+                // Additional Metadata
+                `"${transaction.transactionType || 'PAYMENT'}"`,
+                `"${transaction.paymentCategory || 'GENERAL'}"`,
+                `"${transaction.refundStatus || 'NONE'}"`,
+                `"${transaction.refundAmount || 0}"`,
+                `"${transaction.refundReason || 'N/A'}"`,
+                `"${transaction.notes || 'N/A'}"`,
+                `"${transaction.tags?.join('; ') || 'N/A'}"`
+            ].join(','))
+        ].join('\n');
+
+        // Create and download file
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `upi-transactions-detailed-${timestamp}.csv`;
         
-        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        
+        if (link.download !== undefined) {
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `upi-transactions-${new Date().toISOString().split('T')[0]}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         URL.revokeObjectURL(url);
+        }
         
-        this.showToast('UPI transactions exported successfully', 'success');
+        this.showToast(`Exported ${transactions.length} detailed UPI transactions to CSV`, 'success');
     }
 
     viewUPITransaction(transactionId) {

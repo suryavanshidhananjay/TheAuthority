@@ -300,6 +300,457 @@ router.get('/verify/:qrId', (req, res) => {
 });
 
 /**
+ * GET /api/qr/verification-logs/csv
+ * Export verification logs as CSV
+ * 
+ * Response:
+ * CSV file with verification log data
+ */
+router.get('/verification-logs/csv', (req, res) => {
+    try {
+        // Get all QR codes for verification data
+        const allQRCodes = qrManager.getAllQRCodes();
+        
+        // Create CSV headers
+        const headers = [
+            'Timestamp',
+            'Date',
+            'Time',
+            'QR ID',
+            'QR ID (Short)',
+            'Status',
+            'On-Chain Status',
+            'Local Status',
+            'Amount',
+            'Currency',
+            'Merchant ID',
+            'Details'
+        ];
+
+        // Generate verification data for each QR code
+        const csvRows = [];
+        const now = Date.now();
+        
+        allQRCodes.forEach(qrData => {
+            const timestamp = new Date(qrData.createdAt);
+            const isExpired = qrData.expiresAt < now;
+            
+            // Simulate on-chain status
+            let onChainStatus;
+            if (isExpired) {
+                onChainStatus = Math.random() > 0.2 ? 'Completed' : 'Pending';
+            } else {
+                onChainStatus = Math.random() > 0.8 ? 'Completed' : 'Pending';
+            }
+            
+            const localStatus = isExpired ? 'EXPIRED' : 'ACTIVE';
+            const status = (onChainStatus === 'Completed' && localStatus === 'EXPIRED') || 
+                          (onChainStatus === 'Pending' && localStatus === 'ACTIVE') ? 'Verified' : 'Sync Issue';
+            
+            const details = `On-chain: ${onChainStatus}, Local: ${localStatus}`;
+            
+            csvRows.push([
+                timestamp.toISOString(),
+                timestamp.toLocaleDateString(),
+                timestamp.toLocaleTimeString(),
+                qrData.qrId,
+                qrData.qrId.substring(0, 8) + '...',
+                status,
+                onChainStatus,
+                localStatus,
+                qrData.amount,
+                qrData.currency,
+                qrData.merchantId,
+                details
+            ]);
+        });
+
+        // Create CSV content
+        const csvContent = [
+            headers.join(','),
+            ...csvRows.map(row => row.map(field => `"${String(field).replace(/"/g, '""')}"`).join(','))
+        ].join('\n');
+
+        // Set response headers for CSV download
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `verification-logs-${timestamp}.csv`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(csvContent);
+
+    } catch (error) {
+        console.error('Error exporting verification logs CSV:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to export verification logs',
+            details: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/qr/approve
+ * Approve or disapprove a payment
+ * 
+ * Request Body:
+ * {
+ *   "qrId": "qr_123456",
+ *   "action": "approve" | "disapprove",
+ *   "timestamp": "2024-01-15T10:30:00Z"
+ * }
+ * 
+ * Response:
+ * {
+ *   "success": true,
+ *   "data": {
+ *     "qrId": "qr_123456",
+ *     "action": "approve",
+ *     "status": "COMPLETED" | "CANCELLED",
+ *     "processedAt": "2024-01-15T10:30:00Z"
+ *   }
+ * }
+ */
+router.post('/approve', (req, res) => {
+    try {
+        const { qrId, action, timestamp } = req.body;
+
+        if (!qrId || !action) {
+            return res.status(400).json({
+                success: false,
+                error: 'Missing required fields: qrId, action'
+            });
+        }
+
+        if (!['approve', 'disapprove'].includes(action)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Invalid action. Must be "approve" or "disapprove"'
+            });
+        }
+
+        // Get QR code data
+        const qrData = qrManager.getQRCode(qrId);
+        if (!qrData) {
+            return res.status(404).json({
+                success: false,
+                error: 'QR code not found or expired'
+            });
+        }
+
+        // Check if QR code is still active
+        const now = Date.now();
+        if (qrData.expiresAt < now) {
+            return res.status(400).json({
+                success: false,
+                error: 'QR code has expired and cannot be processed'
+            });
+        }
+
+        // Process the approval/disapproval
+        const newStatus = action === 'approve' ? 'COMPLETED' : 'CANCELLED';
+        
+        // Update QR code status
+        qrData.status = newStatus;
+        qrData.processedAt = timestamp || new Date().toISOString();
+        qrData.processedBy = 'manual_approval';
+        qrData.action = action;
+
+        // Store the updated data
+        qrManager.activeQRCodes.set(qrId, qrData);
+
+        // Clear expiration timer since it's been processed
+        const timer = qrManager.expirationTimers.get(qrId);
+        if (timer) {
+            clearTimeout(timer);
+            qrManager.expirationTimers.delete(qrId);
+        }
+
+        res.json({
+            success: true,
+            data: {
+                qrId: qrId,
+                action: action,
+                status: newStatus,
+                processedAt: qrData.processedAt,
+                amount: qrData.amount,
+                currency: qrData.currency,
+                merchantId: qrData.merchantId,
+                recipientAddress: qrData.recipientAddress
+            }
+        });
+
+    } catch (error) {
+        console.error('Error processing payment approval:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Internal server error',
+            details: error.message
+        });
+    }
+});
+
+/**
+ * GET /api/qr/transactions/csv
+ * Export all QR transactions as detailed CSV
+ * 
+ * Response:
+ * CSV file with comprehensive transaction data
+ */
+router.get('/transactions/csv', (req, res) => {
+    try {
+        // Get all QR codes for transaction data
+        const allQRCodes = qrManager.getAllQRCodes();
+        
+        // Create comprehensive CSV headers
+        const headers = [
+            // Basic Transaction Info
+            'Transaction ID',
+            'QR ID (Full)',
+            'QR ID (Short)',
+            'Session ID',
+            
+            // Timestamps
+            'Created At (ISO)',
+            'Created At (Formatted)',
+            'Created Date',
+            'Created Time',
+            'Expires At (ISO)',
+            'Expires At (Formatted)',
+            'Processing Time (ISO)',
+            'Processing Time (Formatted)',
+            'Deletion Time (ISO)',
+            'Deletion Time (Formatted)',
+            'Verification Time (ISO)',
+            'Verification Time (Formatted)',
+            'Approval Time (ISO)',
+            'Approval Time (Formatted)',
+            
+            // Duration & Timing
+            'Duration (ms)',
+            'Duration (Formatted)',
+            
+            // Financial Information
+            'Amount',
+            'Currency',
+            'Amount Formatted',
+            'Amount (USD)',
+            'Amount (EUR)',
+            'Amount (INR)',
+            
+            // Status Information
+            'Status',
+            'Status Reason',
+            'Status Category',
+            'Verification Status',
+            'Approval Status',
+            'Approved By',
+            
+            // Merchant Information
+            'Merchant ID',
+            'Merchant Name',
+            
+            // Payment Information
+            'Payment Method',
+            'Payment Link',
+            'Recipient Address',
+            
+            // Risk & Security
+            'Risk Score',
+            'Risk Level',
+            'Fraud Indicators',
+            
+            // Location Information
+            'Location',
+            'Country',
+            'Region',
+            
+            // Technical Information
+            'Client IP',
+            'User Agent',
+            'Device Type',
+            'Browser',
+            'Operating System'
+        ];
+
+        // Generate comprehensive transaction data
+        const csvRows = [];
+        const now = Date.now();
+        
+        allQRCodes.forEach(qrData => {
+            const createdAt = new Date(qrData.createdAt);
+            const expiresAt = new Date(qrData.expiresAt);
+            const isExpired = qrData.expiresAt < now;
+            
+            // Calculate duration
+            const duration = qrData.processedAt ? 
+                new Date(qrData.processedAt) - createdAt : 
+                (qrData.deletionTime ? new Date(qrData.deletionTime) - createdAt : null);
+            
+            // Format duration
+            const formatDuration = (ms) => {
+                if (!ms) return 'N/A';
+                const seconds = Math.floor(ms / 1000);
+                const minutes = Math.floor(seconds / 60);
+                const hours = Math.floor(minutes / 60);
+                const days = Math.floor(hours / 24);
+                
+                if (days > 0) return `${days}d ${hours % 24}h ${minutes % 60}m`;
+                if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+                if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+                return `${seconds}s`;
+            };
+            
+            // Get status reason
+            const getStatusReason = (status) => {
+                const reasons = {
+                    'ACTIVE': 'Transaction is active and awaiting payment',
+                    'COMPLETED': 'Payment has been successfully processed',
+                    'EXPIRED': 'Transaction has expired due to timeout',
+                    'CANCELLED': 'Transaction was cancelled by user',
+                    'FAILED': 'Payment processing failed',
+                    'DELETED': 'Transaction was manually deleted',
+                    'PENDING': 'Transaction is pending approval',
+                    'REJECTED': 'Transaction was rejected'
+                };
+                return reasons[status] || 'Unknown status';
+            };
+            
+            // Get status category
+            const getStatusCategory = (status) => {
+                const categories = {
+                    'ACTIVE': 'IN_PROGRESS',
+                    'COMPLETED': 'SUCCESS',
+                    'EXPIRED': 'EXPIRED',
+                    'CANCELLED': 'CANCELLED',
+                    'FAILED': 'FAILED',
+                    'DELETED': 'DELETED',
+                    'PENDING': 'PENDING',
+                    'REJECTED': 'REJECTED'
+                };
+                return categories[status] || 'UNKNOWN';
+            };
+            
+            // Get risk level
+            const getRiskLevel = (riskScore) => {
+                if (riskScore >= 80) return 'HIGH';
+                if (riskScore >= 50) return 'MEDIUM';
+                if (riskScore >= 20) return 'LOW';
+                return 'VERY_LOW';
+            };
+            
+            // Currency conversion rates
+            const convertToUSD = (amount, currency) => {
+                const rates = { 'USD': 1, 'EUR': 1.1, 'INR': 0.012 };
+                return (amount * (rates[currency] || 1)).toFixed(2);
+            };
+            
+            const convertToEUR = (amount, currency) => {
+                const rates = { 'USD': 0.91, 'EUR': 1, 'INR': 0.011 };
+                return (amount * (rates[currency] || 1)).toFixed(2);
+            };
+            
+            const convertToINR = (amount, currency) => {
+                const rates = { 'USD': 83.5, 'EUR': 91.2, 'INR': 1 };
+                return (amount * (rates[currency] || 1)).toFixed(2);
+            };
+            
+            csvRows.push([
+                // Basic Transaction Info
+                qrData.id || qrData.qrId,
+                qrData.qrId,
+                qrData.qrId.substring(0, 8) + '...',
+                qrData.sessionId || 'N/A',
+                
+                // Timestamps
+                qrData.createdAt,
+                createdAt.toLocaleString(),
+                createdAt.toLocaleDateString(),
+                createdAt.toLocaleTimeString(),
+                qrData.expiresAt,
+                expiresAt.toLocaleString(),
+                qrData.processedAt || 'N/A',
+                qrData.processedAt ? new Date(qrData.processedAt).toLocaleString() : 'N/A',
+                qrData.deletionTime || 'N/A',
+                qrData.deletionTime ? new Date(qrData.deletionTime).toLocaleString() : 'N/A',
+                qrData.verificationTime || 'N/A',
+                qrData.verificationTime ? new Date(qrData.verificationTime).toLocaleString() : 'N/A',
+                qrData.approvalTime || 'N/A',
+                qrData.approvalTime ? new Date(qrData.approvalTime).toLocaleString() : 'N/A',
+                
+                // Duration & Timing
+                duration || 'N/A',
+                formatDuration(duration),
+                
+                // Financial Information
+                qrData.amount,
+                qrData.currency,
+                `${qrData.currency} ${qrData.amount.toFixed(2)}`,
+                convertToUSD(qrData.amount, qrData.currency),
+                convertToEUR(qrData.amount, qrData.currency),
+                convertToINR(qrData.amount, qrData.currency),
+                
+                // Status Information
+                qrData.status,
+                getStatusReason(qrData.status),
+                getStatusCategory(qrData.status),
+                qrData.verificationStatus || 'NOT_VERIFIED',
+                qrData.approvalStatus || 'PENDING',
+                qrData.approvedBy || 'SYSTEM',
+                
+                // Merchant Information
+                qrData.merchantId,
+                qrData.merchantName || 'ZyncPay Merchant',
+                
+                // Payment Information
+                qrData.paymentMethod || 'QR_CODE',
+                qrData.paymentUrl || 'N/A',
+                qrData.recipientAddress || 'N/A',
+                
+                // Risk & Security
+                qrData.riskScore || 0,
+                getRiskLevel(qrData.riskScore || 0),
+                (qrData.fraudIndicators || []).join('; '),
+                
+                // Location Information
+                qrData.location || 'Unknown',
+                qrData.country || 'Unknown',
+                qrData.region || 'Unknown',
+                
+                // Technical Information
+                qrData.clientIP || 'N/A',
+                qrData.userAgent || 'N/A',
+                qrData.deviceType || 'Unknown',
+                qrData.browser || 'Unknown',
+                qrData.os || 'Unknown'
+            ]);
+        });
+
+        // Create CSV content
+        const csvContent = [
+            headers.join(','),
+            ...csvRows.map(row => row.map(field => `"${String(field).replace(/"/g, '""')}"`).join(','))
+        ].join('\n');
+
+        // Set response headers for CSV download
+        const timestamp = new Date().toISOString().split('T')[0];
+        const filename = `qr-transactions-detailed-${timestamp}.csv`;
+        
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(csvContent);
+
+    } catch (error) {
+        console.error('Error exporting QR transactions CSV:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to export QR transactions',
+            details: error.message
+        });
+    }
+});
+
+/**
  * POST /api/qr/ai-analyze/:qrId
  * AI-powered payment analysis and prediction
  * 

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Approval - ZyncPay</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="payment-approval.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="payment-approval-container">
+        <!-- Header -->
+        <div class="approval-header">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>ZyncPay</span>
+                <span class="approval-badge">Payment Approval</span>
+            </div>
+            <div class="payment-status" id="payment-status">
+                <i class="fas fa-clock"></i>
+                <span>Awaiting Approval</span>
+            </div>
+        </div>
+
+        <!-- Payment Details Card -->
+        <div class="payment-details-card">
+            <div class="card-header">
+                <h2><i class="fas fa-qrcode"></i> Payment Details</h2>
+                <div class="qr-status" id="qr-status">
+                    <span class="status-badge active">ACTIVE</span>
+                    <span class="time-remaining" id="time-remaining">30s</span>
+                </div>
+            </div>
+
+            <div class="payment-info-grid">
+                <!-- Amount Section -->
+                <div class="info-section amount-section">
+                    <div class="section-icon">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    <div class="section-content">
+                        <h3>Payment Amount</h3>
+                        <div class="amount-display">
+                            <span class="currency-symbol" id="currency-symbol">₹</span>
+                            <span class="amount" id="payment-amount">0.00</span>
+                            <span class="currency-code" id="currency-code">INR</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recipient Section -->
+                <div class="info-section recipient-section">
+                    <div class="section-icon">
+                        <i class="fas fa-wallet"></i>
+                    </div>
+                    <div class="section-content">
+                        <h3>Recipient Address</h3>
+                        <div class="address-display">
+                            <span class="address" id="recipient-address">Loading...</span>
+                            <button class="btn-copy" id="copy-address">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Merchant Section -->
+                <div class="info-section merchant-section">
+                    <div class="section-icon">
+                        <i class="fas fa-store"></i>
+                    </div>
+                    <div class="section-content">
+                        <h3>Merchant Information</h3>
+                        <div class="merchant-details">
+                            <div class="merchant-name" id="merchant-name">ZyncPay Merchant</div>
+                            <div class="merchant-id" id="merchant-id">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transaction Section -->
+                <div class="info-section transaction-section">
+                    <div class="section-icon">
+                        <i class="fas fa-receipt"></i>
+                    </div>
+                    <div class="section-content">
+                        <h3>Transaction Details</h3>
+                        <div class="transaction-details">
+                            <div class="detail-row">
+                                <span class="label">QR ID:</span>
+                                <span class="value" id="qr-id">Loading...</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="label">Created:</span>
+                                <span class="value" id="created-time">Loading...</span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="label">Expires:</span>
+                                <span class="value" id="expires-time">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QR Code Display -->
+        <div class="qr-code-section">
+            <div class="qr-container">
+                <h3><i class="fas fa-qrcode"></i> Payment QR Code</h3>
+                <div class="qr-code-wrapper">
+                    <img id="qr-code-image" src="" alt="Payment QR Code" style="display: none;">
+                    <div class="qr-placeholder" id="qr-placeholder">
+                        <i class="fas fa-qrcode"></i>
+                        <p>QR Code Loading...</p>
+                    </div>
+                </div>
+                <div class="qr-actions">
+                    <button class="btn btn-outline" id="download-qr">
+                        <i class="fas fa-download"></i>
+                        Download QR
+                    </button>
+                    <button class="btn btn-outline" id="refresh-qr">
+                        <i class="fas fa-sync-alt"></i>
+                        Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Actions -->
+        <div class="payment-actions">
+            <div class="action-buttons">
+                <button class="btn btn-danger btn-large" id="disapprove-payment">
+                    <i class="fas fa-times"></i>
+                    <span>Disapprove Payment</span>
+                </button>
+                <button class="btn btn-success btn-large" id="approve-payment">
+                    <i class="fas fa-check"></i>
+                    <span>Approve Payment</span>
+                </button>
+            </div>
+            
+            <div class="action-info">
+                <div class="info-item">
+                    <i class="fas fa-info-circle"></i>
+                    <span>Review all payment details before making a decision</span>
+                </div>
+                <div class="info-item">
+                    <i class="fas fa-clock"></i>
+                    <span>Payment will expire automatically if not approved in time</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Approval Result Modal -->
+        <div class="modal" id="approval-modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-title">Payment Approved</h3>
+                    <button class="modal-close" id="close-modal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="result-icon" id="result-icon">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <p id="modal-message">Payment has been successfully approved and processed.</p>
+                    <div class="transaction-summary" id="transaction-summary">
+                        <!-- Transaction details will be populated here -->
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" id="close-approval">
+                        <i class="fas fa-check"></i>
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loading-overlay" style="display: none;">
+            <div class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+            </div>
+            <p id="loading-message">Processing Payment...</p>
+        </div>
+    </div>
+
+    <script src="payment-approval.js"></script>
+</body>
+</html>
+

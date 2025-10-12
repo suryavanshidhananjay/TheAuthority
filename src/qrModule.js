@@ -224,6 +224,23 @@ class DynamicQRManager {
     }
 
     /**
+     * Get all QR codes (for CSV export)
+     * @returns {Array} Array of all QR code data
+     */
+    getAllQRCodes() {
+        const allQRCodes = [];
+        
+        for (const [qrId, qrData] of this.activeQRCodes.entries()) {
+            allQRCodes.push({
+                qrId,
+                ...qrData
+            });
+        }
+        
+        return allQRCodes;
+    }
+
+    /**
      * Create payment URL with QR-specific parameters
      * @param {string} basePaymentLink - Base payment link
      * @param {Object} params - Additional parameters

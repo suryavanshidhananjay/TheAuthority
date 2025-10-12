@@ -55,6 +55,11 @@ app.get('/upi/pay', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/upi-payment.html'));
 });
 
+// Payment approval page - serve the payment approval interface
+app.get('/payment-approval', (req, res) => {
+    res.sendFile(path.join(__dirname, '../public/payment-approval.html'));
+});
+
 // UPI test page
 app.get('/test-upi', (req, res) => {
     res.sendFile(path.join(__dirname, '../public/test-upi.html'));
