@@ -1,6 +1,6 @@
-# SolPay Dynamic QR Code System
+# ZyncPay Dynamic QR Code System
 
-A self-contained module for generating dynamic QR codes for SolPay decentralized payments with automatic expiration and real-time status tracking.
+A self-contained module for generating dynamic QR codes for ZyncPay decentralized payments with automatic expiration and real-time status tracking.
 
 ## Features
 
@@ -33,7 +33,7 @@ const result = await qrManager.generateQRCode({
     amount: 10.5,
     currency: 'SOL',
     recipientAddress: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
-    paymentLink: 'https://solpay.app/pay/abc123'
+    paymentLink: 'https://ZyncPay.app/pay/abc123'
 });
 
 console.log(result);
@@ -59,7 +59,7 @@ Content-Type: application/json
     "amount": 10.5,
     "currency": "SOL",
     "recipientAddress": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-    "paymentLink": "https://solpay.app/pay/abc123"
+    "paymentLink": "https://ZyncPay.app/pay/abc123"
 }
 ```
 
@@ -70,7 +70,7 @@ Content-Type: application/json
     "data": {
         "qrId": "uuid-here",
         "qrCodeDataURL": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
-        "paymentUrl": "https://solpay.app/pay/abc123?qrId=uuid&merchantId=merchant123&amount=10.5&currency=SOL&timestamp=1234567890",
+        "paymentUrl": "https://ZyncPay.app/pay/abc123?qrId=uuid&merchantId=merchant123&amount=10.5&currency=SOL&timestamp=1234567890",
         "status": "ACTIVE",
         "expiresAt": 1234567890000,
         "timeRemaining": 15000
@@ -94,7 +94,7 @@ GET /api/qr/status/{qrId}
         "amount": 10.5,
         "currency": "SOL",
         "recipientAddress": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-        "paymentUrl": "https://solpay.app/pay/abc123?qrId=uuid&...",
+        "paymentUrl": "https://ZyncPay.app/pay/abc123?qrId=uuid&...",
         "timeRemaining": 12000,
         "expiresAt": 1234567890000,
         "createdAt": 1234567875000
@@ -152,7 +152,7 @@ GET /api/qr/statistics
 }
 ```
 
-## Integration with Existing SolPay System
+## Integration with Existing ZyncPay System
 
 ### 1. Add to Your Express App
 
@@ -381,7 +381,7 @@ curl -X POST http://localhost:3001/api/qr/generate \
     "amount": 1.5,
     "currency": "SOL",
     "recipientAddress": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
-    "paymentLink": "https://solpay.app/pay/test123"
+    "paymentLink": "https://ZyncPay.app/pay/test123"
   }'
 ```
 
